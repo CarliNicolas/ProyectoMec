@@ -40,20 +40,15 @@ python3 -m http.server 8080
 
 y abrir <http://localhost:8080>. No hay que compilar nada: son archivos estáticos.
 
-## Publicarla en Cloudflare
+## Publicación en Cloudflare
 
-La carpeta `tableros-app/` se publica tal cual, sin compilar. En la raíz del repositorio está `wrangler.jsonc`, que le indica a Cloudflare qué carpeta servir (un Worker de archivos estáticos, sin código de servidor).
+La app está publicada en Cloudflare como el proyecto **`proyectomec`** (un Worker de archivos estáticos, sin código de servidor), en `https://proyectomec.<subdominio>.workers.dev`. La dirección exacta figura en el panel de Cloudflare, en *Workers y Pages → proyectomec*.
 
-**Con el repositorio conectado (recomendado: cada cambio se publica solo, sin claves)**
+El proyecto está conectado a este repositorio: Cloudflare toma la rama `main`, lee `wrangler.jsonc` de la raíz y publica la carpeta `tableros-app/` tal cual, sin compilar (comando de despliegue: `npx wrangler deploy`).
 
-1. En el panel de Cloudflare: *Workers y Pages → Crear aplicación → GitHub* y elegir este repositorio.
-2. Rama de producción: la que tenga la carpeta `tableros-app/` y el archivo `wrangler.jsonc`.
-3. Comando de compilación: vacío. Comando de despliegue: `npx wrangler deploy` (es el que viene puesto).
-4. *Guardar y desplegar*. La dirección queda como `tableros-mec.<cuenta>.workers.dev` y se le puede asignar un dominio propio.
+**Para publicar un cambio**: llevarlo a `main`. Si la compilación no arranca sola, en el panel se entra al proyecto, pestaña *Deployments* (o *Builds*), y se toca *Retry build* o *Deploy*.
 
-Los nombres de los botones pueden cambiar un poco según la versión del panel.
-
-**Desde una computadora con la cuenta de Cloudflare abierta**
+**Desde una computadora con la cuenta de Cloudflare abierta** también se puede publicar a mano:
 
 ```
 npx wrangler deploy
