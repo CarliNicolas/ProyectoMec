@@ -375,5 +375,5 @@ export function crearHojas(ctx) {
   }).join('') || '<p>Todavía no hay aparatos en los rieles.</p>'}`;
   }
 
-  return { htmlOcupacion, textoLibre, dlgProblemas, dlgPlaca, dlgCorte, dlgCarteles, dlgCarpeta, dlgRenumerar, pedido, pintarArmar, prepararImpresionBasica, htmlMateriales, GRUPOS };
+  return { htmlOcupacion, textoLibre, dlgProblemas, dlgPlaca, dlgCorte, dlgCarteles, dlgCarpeta, dlgRenumerar, pedido, pintarArmar, prepararImpresionBasica, htmlMateriales, imprimir, encabezado, GRUPOS };
 }

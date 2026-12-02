@@ -101,6 +101,11 @@ export function cambiar(fn, { deshacer = true, motivo = 'tablero' } = {}) {
   if (!t) return;
   const antes = JSON.stringify(t);
   fn(t);
+  // un cable no puede quedar apuntando a un aparato que se borró
+  if (Array.isArray(t.cables) && t.cables.length) {
+    const vivos = t.cables.filter((c) => c && c.de && c.a && t.items[c.de.item] && t.items[c.a.item]);
+    if (vivos.length !== t.cables.length) t.cables = vivos;
+  }
   const despues = JSON.stringify(t);
   if (antes === despues) return;
   if (deshacer) {
@@ -323,6 +328,44 @@ export async function leerEnlace(hash) {
 const texto = (v, max = 80) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').slice(0, max);
 const numero = (v, def, min = 0, max = 100000) => { const n = Number(v); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def; };
 const fotoSegura = (v) => (typeof v === 'string' && /^img\/[a-z0-9/_-]+\.(jpg|png|webp)$/i.test(v) && !v.includes('..') ? v : undefined);
+const borneSeguro = (v) => (typeof v === 'string' && /^[\w./+\- ]{1,16}$/.test(v) && !(v in Object.prototype) ? v : null);
+const TIPOS_CABLE = ['potencia', 'mando', 'neutro', 'tierra'];
+/** Cables de un tablero importado: solo quedan los que unen aparatos que existen, con datos acotados. */
+function sanearCables(lista, items) {
+  if (!Array.isArray(lista)) return [];
+  const vistos = new Set();
+  const salida = [];
+  lista.slice(0, 5000).forEach((c) => {
+    if (!c || typeof c !== 'object' || !c.de || !c.a) return;
+    const id = idSeguro(c.id);
+    const de = { item: idSeguro(c.de.item), borne: borneSeguro(c.de.borne) };
+    const a = { item: idSeguro(c.a.item), borne: borneSeguro(c.a.borne) };
+    if (!id || vistos.has(id) || !de.item || !a.item || !de.borne || !a.borne) return;
+    if (!propia(items, de.item) || !propia(items, a.item)) return;
+    vistos.add(id);
+    salida.push({
+      id, de, a, seccion: numero(c.seccion, 1.5, 0.1, 400), color: /^[a-z-]{1,20}$/.test(String(c.color)) ? String(c.color) : 'negro',
+      tipo: TIPOS_CABLE.includes(c.tipo) ? c.tipo : 'mando', etiqueta: texto(c.etiqueta, 16),
+    });
+  });
+  return salida;
+}
+/**
+ * Copia segura de datos sueltos (el programa del LOGO): solo objetos planos, listas, textos, números y sí/no,
+ * con tope de tamaño y sin claves heredadas de Object. El módulo del LOGO valida después el contenido.
+ */
+function datosSeguros(v, nivel = 0) {
+  if (v === null || typeof v === 'boolean') return v;
+  if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+  if (typeof v === 'string') return texto(v, 200);
+  if (nivel > 8 || typeof v !== 'object') return null;
+  if (Array.isArray(v)) return v.slice(0, 2000).map((x) => datosSeguros(x, nivel + 1));
+  const o = {};
+  Object.keys(v).slice(0, 500).forEach((k) => {
+    if (typeof k === 'string' && /^[\w.\- ]{1,40}$/.test(k) && !(k in Object.prototype)) o[k] = datosSeguros(v[k], nivel + 1);
+  });
+  return o;
+}
 const colorSeguro = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : '#dddddd');
 const idSeguro = (v) => (typeof v === 'string' && /^[\w.-]{1,60}$/.test(v) && !(v in Object.prototype) ? v : null);
 const propia = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
@@ -379,6 +422,8 @@ function sanearTablero(o) {
     margen: numero(o.margen, 10, 0, 500), umbralJusto: numero(o.umbralJusto, 18, 0, 1000), holguraCanal: numero(o.holguraCanal, 10, 0, 500),
     profUtil: numero(o.profUtil, 0, 0, 5000), canalAbajo: o.canalAbajo !== false, rieles, items, sinUbicar,
     foto: fotoSegura(o.foto) || null, fotoPropia: false, preseleccion, medidasEstimadas: !!o.medidasEstimadas, notas: texto(o.notas, 2000),
+    cables: sanearCables(o.cables, items), cableadoPropuesto: !!o.cableadoPropuesto,
+    ...(o.logo && typeof o.logo === 'object' && !Array.isArray(o.logo) ? { logo: datosSeguros(o.logo) } : {}),
   };
 }
 
