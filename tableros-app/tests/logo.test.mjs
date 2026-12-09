@@ -373,7 +373,13 @@ test('generador de impulsos asíncrono: TH prendido y TL apagado mientras dure E
   const largo = motorDe('generador-impulsos', ['I1'], { TH: 1, TL: 2 });
   largo.paso(0, { I1: true });
   assert.equal(largo.paso(30500).salidas.Q1, true, '30,5 s = 10 vueltas y medio segundo');
-  assert.equal(largo.paso(1000).salidas.Q1, false);
+  let vuelta = largo.paso(1000);
+  assert.equal(vuelta.salidas.Q1, false);
+  assert.equal(vuelta.bloques.B001.restante, 1500, 'está a 1,5 s de volver a prender');
+  vuelta = largo.paso(31000);
+  assert.equal(vuelta.salidas.Q1, false, 'otras 10 vueltas y un segundo: sigue en la parte apagada');
+  assert.equal(vuelta.bloques.B001.restante, 500);
+  assert.equal(largo.paso(500).salidas.Q1, true);
 });
 
 // ---------------------------------------------------------------------------
@@ -697,6 +703,36 @@ test('agregar, conectar y quitar bloques', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(q)), q);
 });
 
+test('el programa entra en la copia segura con que la app comparte un tablero', () => {
+  // store.js copia el programa con estos topes antes de que lo revise sanearPrograma:
+  // textos de hasta 200 letras, nombres de campo simples, listas de hasta 2000 y no más de 8 niveles.
+  const copiaComoStore = (v, nivel = 0) => {
+    if (v === null || typeof v === 'boolean') return v;
+    if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+    if (typeof v === 'string') return v.replace(/[\u0000-\u001f]/g, ' ').slice(0, 200);
+    if (nivel > 8 || typeof v !== 'object') return null;
+    if (Array.isArray(v)) return v.slice(0, 2000).map((x) => copiaComoStore(x, nivel + 1));
+    const o = {};
+    Object.keys(v).slice(0, 500).forEach((k) => { if (/^[\w.\- ]{1,40}$/.test(k) && !(k in Object.prototype)) o[k] = copiaComoStore(v[k], nivel + 1); });
+    return o;
+  };
+  const ejemplo = programaEnfriador();
+  assert.deepEqual(sanearPrograma(copiaComoStore({ logo: ejemplo }).logo), ejemplo, 'el ejemplo pasa sin recortes');
+  ejemplo.supuestos.forEach((s) => assert.ok(s.length <= 200, s));
+  // el programa más grande posible: 400 bloques con todo conectado, todas las marcas y todos los nombres
+  const grande = nuevoPrograma('x'.repeat(80));
+  for (let i = 1; i <= 400; i += 1) {
+    const tipo = BLOQUES[i % BLOQUES.length].id;
+    const ref = i === 1 ? 'I1' : `B${String(i - 1).padStart(3, '0')}`;
+    agregarBloque(grande, tipo, { entradas: bloqueDe(tipo).entradas.map(() => negada(ref)), nota: 'n'.repeat(120), x: i, y: -i });
+  }
+  for (let n = 1; n <= 64; n += 1) { conectar(grande, `M${n}`, 0, negada('B400')); grande.nombres[`M${n}`] = 'm'.repeat(40); }
+  ['Q1', 'Q2', 'Q3', 'Q4'].forEach((s) => conectar(grande, s, 0, negada('M64')));
+  grande.supuestos = new Array(30).fill('s'.repeat(200));
+  assert.deepEqual(sanearPrograma(copiaComoStore(grande)), grande);
+  assert.deepEqual(sanearPrograma(JSON.parse(JSON.stringify(grande))), grande);
+});
+
 test('renumerar deja los bloques de corrido sin cambiar la lógica', () => {
   const p = programaEnfriador();
   quitarBloque(p, 'B010');
@@ -954,7 +990,7 @@ test('sanear: un programa bueno pasa igual y uno a medio armar también', () => 
 test('sanear: rechaza lo que no es un programa', () => {
   for (const basura of [null, undefined, 5, 'hola', true, [], {}, { bloques: 'x' }, { bloques: {} }, { bloques: [1] }, { bloques: [null] }, { bloques: [[]] },
     { bloques: [], salidas: [] }, { bloques: [], salidas: 'Q1' }, { bloques: [], version: 2 }, { bloques: [], modelo: '12/24RCE' },
-    Object.create({ bloques: [] }), { bloques: new Array(1000).fill({ id: 'B001', tipo: 'OR' }) }]) {
+    Object.create({ bloques: [] }), { bloques: new Array(3) }, { bloques: new Array(1000).fill({ id: 'B001', tipo: 'OR' }) }]) {
     assert.throws(() => sanearPrograma(basura), Error);
   }
   const con = (bloque, salidas) => () => sanearPrograma({ bloques: [bloque], salidas });

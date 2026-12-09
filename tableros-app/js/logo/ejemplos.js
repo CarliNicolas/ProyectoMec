@@ -46,15 +46,17 @@ export function programaEnfriador(opciones = {}) {
     I1: 'Marcha', I2: 'Nivel de agua correcto', I3: 'Falla del soplador', I4: 'Pedido de frío',
     Q1: 'Contactor del soplador', Q2: 'Contactor de la bomba', Q3: 'Válvula de drenaje', Q4: 'Alarma',
   };
+  // Cada renglón entra en 200 letras: es el tope de un texto al compartir un tablero (store.js).
   p.supuestos = [
-    'Las entradas y salidas son las del cableado que propone esta app (I1 marcha, I2 nivel de agua correcto, I3 falla del soplador, I4 pedido de frío; Q1 soplador, Q2 bomba, Q3 drenaje, Q4 alarma). No están confirmadas con un tablero real.',
-    'En las fotos de los tableros del taller las entradas parecen estar usadas de otra manera (I1 guardamotor del soplador, I2 protector de la bomba, I3 nivel de agua, I5 a I7 confirmación de contactores y drenaje, I8 señal común de temperatura). Es una deducción a partir de los rótulos de los cables: hay que confirmarla y adaptar el programa.',
+    'Entradas y salidas según el cableado que propone esta app: I1 marcha, I2 nivel de agua, I3 falla del soplador, I4 pedido de frío; Q1 soplador, Q2 bomba, Q3 drenaje, Q4 alarma. Sin confirmar.',
+    'En las fotos de los tableros del taller las entradas parecen usarse distinto: I1 guardamotor del soplador, I2 protector de la bomba, I3 nivel de agua, I5 a I7 confirmaciones, I8 temperatura.',
+    'Lo de las fotos es una deducción a partir de los rótulos de los cables: hay que confirmarlo con el tablero real y adaptar el programa.',
     'I3 prendida quiere decir "hay falla". Si el contacto del guardamotor está cableado al revés (prendido cuando está todo bien), hay que dar vuelta I3 en todos los bloques donde se usa.',
     'Q3 prendida quiere decir "drenaje abierto".',
     'Todos los tiempos son de muestra: mojado previo, secado, purgas y espera de la alarma hay que ajustarlos probando la máquina.',
     'El soplador sigue un rato después de sacar la marcha, para secar los paneles. Si la llave de marcha tiene que parar todo en el acto, hay que sumar I1 al bloque del soplador.',
     'La alarma no queda retenida: se apaga sola cuando vuelve el agua o cuando se repone el guardamotor.',
-    'La purga periódica cuenta el tiempo con la llave en marcha, esté o no trabajando la bomba, y vuelve a empezar cada vez que se saca la marcha.',
+    'La purga periódica cuenta el tiempo con la llave en marcha, trabaje o no la bomba, y vuelve a empezar cada vez que se saca la marcha.',
   ];
 
   // --- 1. Bomba ---

@@ -1,9 +1,10 @@
 // Listado de un programa de LOGO! para imprimir y volver a armarlo a mano en LOGO!Soft Comfort.
 // Esta app no puede grabar el programa en el equipo (desde una página web no se puede): lo que entrega
 // es el programa simulado y este listado, en el orden que conviene cargarlo. Sin pantalla: datos y textos.
+// Los textos llevan nombres y notas que escribió el usuario: al armar HTML hay que escaparlos.
 import {
   MODELO, ENTRADAS, SALIDAS, MARCAS, MARCAS_ESPECIALES, AVISO_GRABAR, AVISO_A_VERIFICAR,
-  bloqueDe, leerRef, nombreDe, esIdDeBloque, idBloque, parametrosDe, textoParametro, textoParametros,
+  bloqueDe, leerRef, nombreDe, esIdDeBloque, idBloque, parametrosDe, textoParametros,
   tiempoEnLogo, usosDelPrograma, validarPrograma,
 } from './bloques.js';
 

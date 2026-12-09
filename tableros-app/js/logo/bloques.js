@@ -78,14 +78,14 @@ export const esMarca = (id) => typeof id === 'string' && /^M(?:[1-9]|[1-5]\d|6[0
  */
 export function leerRef(ref) {
   let de = ref;
-  let negada = false;
+  let alReves = false;
   if (ref != null && typeof ref === 'object') {
     if (Array.isArray(ref) || !propia(ref, 'de')) return null;
     de = ref.de;
-    negada = campo(ref, 'negada') === true;
+    alReves = campo(ref, 'negada') === true;
   }
   if (typeof de !== 'string' || !RE_REF.test(de) || de === 'B000') return null;
-  return { de, negada, clase: de === 'hi' || de === 'lo' ? de : de[0] };
+  return { de, negada: alReves, clase: de === 'hi' || de === 'lo' ? de : de[0] };
 }
 
 /** Deja una conexión en su forma guardable. null = sin conectar. Lanza Error si no se entiende. */
@@ -357,7 +357,7 @@ export const BLOQUES = [
     diferencias: 'Sin remanencia. Arranca con el cambio de 0 a 1 de Trg: si R se suelta con Trg ya prendida, espera el próximo pulso.',
   },
   {
-    id: 'rele-barrido', clase: 'especial', nombre: 'Relé de barrido (salida de impulsos)', simbolo: '⎍',
+    id: 'rele-barrido', clase: 'especial', nombre: 'Relé de barrido (salida de impulsos)', simbolo: 'PULSO',
     descripcion: 'Cuando la entrada se prende, la salida da un pulso de duración T. Si la entrada se apaga antes, el pulso se corta.',
     entradas: [ent('Trg', 'Disparo', true)], minimoConectadas: 0,
     parametros: [pTiempo('T', 'Duración del pulso', 5, 'Cuánto dura prendida la salida.')],
@@ -377,7 +377,7 @@ export const BLOQUES = [
     diferencias: 'Sin remanencia. No está la variante "relé de barrido disparado por flanco".',
   },
   {
-    id: 'generador-impulsos', clase: 'especial', nombre: 'Generador de impulsos asíncrono', simbolo: '⎍⎍',
+    id: 'generador-impulsos', clase: 'especial', nombre: 'Generador de impulsos asíncrono', simbolo: 'GEN',
     descripcion: 'Mientras En está prendida, la salida prende y apaga sola: TH prendida y TL apagada, empezando por prendida. Con Inv prendida sale al revés.',
     entradas: [ent('En', 'Habilitación', true), ent('Inv', 'Invertir', false)], minimoConectadas: 0,
     parametros: [
@@ -416,7 +416,7 @@ export const BLOQUES = [
     diferencias: 'Sin remanencia: al reiniciar arranca apagado.',
   },
   {
-    id: 'rele-impulsos', clase: 'especial', nombre: 'Relé de impulsos', simbolo: '⎍RS',
+    id: 'rele-impulsos', clase: 'especial', nombre: 'Relé de impulsos', simbolo: 'RS↑',
     descripcion: 'Cada pulso en Trg da vuelta la salida: si estaba apagada la prende y si estaba prendida la apaga. S la prende y R la apaga directamente.',
     entradas: [ent('Trg', 'Disparo', false), ent('S', 'Set (prende)', false), ent('R', 'Reset (apaga)', false)], minimoConectadas: 1,
     parametros: [{
@@ -460,7 +460,7 @@ export const BLOQUES = [
     diferencias: 'Sin remanencia. La salida sigue la regla del manual: con Off = 0 y On mayor que 0, una vez prendida no se apaga ni con R. Conviene probarlo en LOGO!Soft Comfort.',
   },
   {
-    id: 'temporizador-semanal', clase: 'especial', nombre: 'Temporizador semanal', simbolo: '⏲',
+    id: 'temporizador-semanal', clase: 'especial', nombre: 'Temporizador semanal', simbolo: 'SEM',
     descripcion: 'Prende la salida los días elegidos a la hora de encendido y la apaga a la hora de apagado. No tiene entradas: usa el reloj.',
     entradas: [], minimoConectadas: 0,
     parametros: [
@@ -668,9 +668,9 @@ export function ordenDeEvaluacion(programa) {
 
   // Lo que quedó sin ordenar está en un lazo o cuelga de uno. Se busca cada vuelta cerrada.
   const lazos = [];
-  const resto2 = new Set(ids.filter((id) => orden.indexOf(id) < 0));
+  const sinOrden = new Set(ids.filter((id) => orden.indexOf(id) < 0));
   const enLazo = new Set();
-  [...resto2].sort().forEach((inicio) => {
+  [...sinOrden].sort().forEach((inicio) => {
     if (enLazo.has(inicio)) return;
     // camino más corto de vuelta al mismo bloque, pasando solo por bloques sin ordenar
     const previo = new Map();
@@ -679,7 +679,7 @@ export function ordenDeEvaluacion(programa) {
     while (cola.length && cierre == null) {
       const a = cola.shift();
       for (const d of destinos.get(a)) {
-        if (!resto2.has(d)) continue;
+        if (!sinOrden.has(d)) continue;
         if (d === inicio) { cierre = a; break; }
         if (!previo.has(d)) { previo.set(d, a); cola.push(d); }
       }
@@ -838,7 +838,7 @@ export function sanearPrograma(o) {
   if (lista.length > 999) throw new Error('El programa trae demasiados bloques.');
 
   const vistos = new Set();
-  const bloques = lista.map((b) => {
+  const bloques = Array.from(lista, (b) => {
     if (!objeto(b)) throw new Error(NO_ES);
     const id = campo(b, 'id');
     if (!esIdDeBloque(id)) throw new Error(`El programa trae un bloque con un número que no vale: ${dicho(id)}.`);
@@ -880,7 +880,7 @@ export function sanearPrograma(o) {
   const crudos = campo(o, 'nombres');
   if (objeto(crudos)) [...ENTRADAS, ...SALIDAS, ...MARCAS].forEach((id) => { const n = texto(campo(crudos, id), 40); if (n) nombres[id] = n; });
 
-  const supuestos = Array.isArray(campo(o, 'supuestos')) ? o.supuestos.slice(0, 30).map((s) => texto(s, 400)).filter(Boolean) : [];
+  const supuestos = Array.isArray(campo(o, 'supuestos')) ? Array.from(o.supuestos.slice(0, 30), (s) => texto(s, 200)).filter(Boolean) : [];
   return {
     version: 1,
     nombre: texto(campo(o, 'nombre'), 80) || 'Programa',
