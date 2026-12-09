@@ -82,7 +82,10 @@ export function leerRef(ref) {
   if (ref != null && typeof ref === 'object') {
     if (Array.isArray(ref) || !propia(ref, 'de')) return null;
     de = ref.de;
-    alReves = campo(ref, 'negada') === true;
+    const n = campo(ref, 'negada');
+    // "negada" que no es sí o no (un texto, un número) no se adivina: sacarla en silencio cambiaría la lógica.
+    if (n !== undefined && typeof n !== 'boolean') return null;
+    alReves = n === true;
   }
   if (typeof de !== 'string' || !RE_REF.test(de) || de === 'B000') return null;
   return { de, negada: alReves, clase: de === 'hi' || de === 'lo' ? de : de[0] };
@@ -92,6 +95,7 @@ export function leerRef(ref) {
 export function normalizarRef(ref) {
   if (ref == null) return null;
   const r = leerRef(ref);
+  if (!r && typeof ref === 'object' && !Array.isArray(ref) && leerRef(campo(ref, 'de')) && typeof campo(ref, 'de') === 'string') throw new Error(`Conexión que no vale: en ${campo(ref, 'de')} no se entiende si va negada o no.`);
   if (!r) throw new Error(`Conexión que no vale: ${dicho(ref != null && typeof ref === 'object' ? campo(ref, 'de') : ref)}. Tiene que ser I1 a I8, Q1 a Q4, M1 a M64, un bloque (B001), hi o lo.`);
   return r.negada ? { de: r.de, negada: true } : r.de;
 }
@@ -518,7 +522,8 @@ export function nuevoPrograma(nombre = 'Programa nuevo') {
 /**
  * Agrega un bloque con el primer número libre. datos = { entradas, parametros, x, y, nota }.
  * Las entradas se pueden dar en orden (['I1', null, 'B002']) o por nombre ({ Trg: 'I1', R: 'I2' }).
- * Devuelve el bloque agregado. Lanza Error si el tipo no existe o si ya hay 400 bloques.
+ * Devuelve el bloque agregado. Lanza Error si el tipo no existe, si ya hay 400 bloques, si una conexión no
+ * se entiende o si un valor de parametros no sirve (los que no se nombran toman el valor por defecto).
  */
 export function agregarBloque(programa, tipo, datos = {}) {
   const def = bloqueDe(tipo);
@@ -539,6 +544,10 @@ export function agregarBloque(programa, tipo, datos = {}) {
       entradas[i] = normalizarRef(d.entradas[k]);
     });
   }
+  // Un valor que no sirve no se cambia en silencio por el de fábrica: quedaría un tiempo que nadie eligió.
+  def.parametros.forEach((x) => {
+    if (!leerParametro(x, campo(d.parametros, x.id)).ok) throw new Error(`${def.nombre}: el valor de "${x.nombre}" no vale.`);
+  });
   const bloque = { id: idBloque(n), tipo: def.id, entradas, parametros: parametrosDe(def.id, d.parametros), x: numero(d.x, 0), y: numero(d.y, 0), nota: texto(d.nota, 120) };
   programa.bloques.push(bloque);
   return bloque;
@@ -694,7 +703,8 @@ export function ordenDeEvaluacion(programa) {
 }
 
 /** Ubica los bloques en el diagrama por columnas: cada bloque a la derecha de los que lo alimentan. Modifica el programa. */
-export function acomodarDiagrama(programa, { pasoX = 50, pasoY = 30, x0 = 40, y0 = 10 } = {}) {
+export function acomodarDiagrama(programa, opciones = {}) {
+  const { pasoX = 50, pasoY = 30, x0 = 40, y0 = 10 } = opciones || {};
   const { orden } = ordenDeEvaluacion(programa);
   const porId = new Map(listaDeBloques(programa).map((b) => [b.id, b]));
   const columna = new Map();
@@ -734,6 +744,7 @@ export function validarPrograma(programa) {
   }
   const salidas = salidasDe(programa);
   const conNombre = (id) => { const n = nombreDe(programa, id); return n ? `${id} (${n})` : id; };
+  if (programa.salidas != null && salidas !== programa.salidas) anotar('error', 'formato', 'La lista de salidas del programa está en un formato que no se entiende.');
 
   if (programa.ejemplo === true || programa.aVerificar === true) anotar('aviso', 'a-verificar', AVISO_A_VERIFICAR);
   if (programa.bloques.length > MODELO.maxBloques) anotar('error', 'demasiados', `El programa tiene ${programa.bloques.length} bloques y el LOGO! admite hasta ${MODELO.maxBloques}.`);
@@ -760,6 +771,8 @@ export function validarPrograma(programa) {
     const def = bloqueDe(b.tipo);
     if (!def) { anotar('error', 'tipo', `${id} es de un tipo de bloque que esta app no conoce (${dicho(b.tipo)}).`, id); return; }
     const refs = entradasDe(b);
+    if (b.entradas != null && !Array.isArray(b.entradas)) anotar('error', 'referencia', `${id} (${def.nombre}) tiene las entradas en un formato que no se entiende.`, id);
+    if (b.parametros != null && (typeof b.parametros !== 'object' || Array.isArray(b.parametros))) anotar('error', 'parametro', `${id} (${def.nombre}) tiene los valores en un formato que no se entiende. Mientras tanto se usan los de fábrica.`, id);
     let conectadas = 0;
     def.entradas.forEach((e, i) => {
       const ok = revisarRef(refs[i], `La entrada ${e.id} de ${id} (${def.nombre})`, id);
@@ -784,6 +797,7 @@ export function validarPrograma(programa) {
     if (def.id === 'temporizador-semanal') {
       if (!p.dias.length) anotar('aviso', 'parametro', `${id} (${def.nombre}): no tiene ningún día elegido, así que nunca prende.`, id);
       else if (p.enciende == null) anotar('aviso', 'parametro', `${id} (${def.nombre}): no tiene hora de encendido, así que nunca prende.`, id);
+      else if (p.apaga == null) anotar('aviso', 'parametro', `${id} (${def.nombre}): no tiene hora de apagado, así que queda siempre prendido.`, id);
       else if (p.enciende === p.apaga) anotar('aviso', 'parametro', `${id} (${def.nombre}): prende y apaga a la misma hora, así que nunca prende.`, id);
       else if (p.apaga != null && p.apaga < p.enciende) anotar('aviso', 'parametro', `${id} (${def.nombre}): apaga más temprano de lo que prende. Queda prendido hasta el próximo día elegido a las ${textoHora(p.apaga)}: confirmalo en LOGO!Soft Comfort.`, id);
     }

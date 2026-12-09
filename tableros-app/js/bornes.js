@@ -371,7 +371,7 @@ const DEFINICIONES = new Map([
 // Respaldo para componentes propios o desconocidos: por función (grupo) y ancho
 // ---------------------------------------------------------------------------
 function respaldo(comp) {
-  const ancho = Number(comp.ancho) > 0 ? Number(comp.ancho) : 18;
+  const ancho = Number.isFinite(Number(comp.ancho)) && Number(comp.ancho) > 0 ? Number(comp.ancho) : 18;
   const n = Math.max(1, Math.min(8, Math.round(ancho / 18)));
   const nombre = `${comp.nombre || ''}`;
   let d;

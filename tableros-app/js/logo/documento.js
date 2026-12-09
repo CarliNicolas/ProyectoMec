@@ -53,13 +53,16 @@ function comoCargar(bloque, def) {
  *     pasos: [texto] }
  * Los bloques van por número: LOGO!Soft Comfort los numera en el orden en que se colocan.
  */
-export function listadoDelPrograma(programa) {
+export function listadoDelPrograma(programaDado) {
+  // Lo que no es un programa se lista como un programa vacío, con el error a la vista: no rompe la pantalla.
+  const esPrograma = programaDado != null && typeof programaDado === 'object' && Array.isArray(programaDado.bloques);
+  const programa = esPrograma ? programaDado : { nombre: 'Programa', bloques: [], salidas: {} };
   const usos = usosDelPrograma(programa);
   const conNombre = (id) => { const n = nombreDe(programa, id); return n ? `${id} (${n})` : id; };
   const usadaEn = (id) => (usos.get(id) || []).map((u) => textoUso(programa, u));
-  const salidasDelPrograma = programa.salidas && typeof programa.salidas === 'object' ? programa.salidas : {};
+  const salidasDelPrograma = programa.salidas && typeof programa.salidas === 'object' && !Array.isArray(programa.salidas) ? programa.salidas : {};
   const refDe = (s) => (propia(salidasDelPrograma, s) ? salidasDelPrograma[s] : null);
-  const problemas = validarPrograma(programa);
+  const problemas = validarPrograma(programaDado);
   const errores = problemas.filter((x) => x.nivel === 'error');
 
   // --- tabla de entradas, salidas y marcas ---
@@ -70,7 +73,7 @@ export function listadoDelPrograma(programa) {
     .map((m) => ({ ...filaDeSalida(m), especial: propia(MARCAS_ESPECIALES, m) ? MARCAS_ESPECIALES[m] : '' }));
 
   // --- bloques, por número ---
-  const lista = programa.bloques.filter((b) => b && esIdDeBloque(b.id)).slice().sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const lista = programa.bloques.filter((b) => b && typeof b === 'object' && esIdDeBloque(b.id)).slice().sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const lugar = new Map(lista.map((b, i) => [b.id, i]));
   const bloques = lista.map((b) => {
     const def = bloqueDe(b.tipo);

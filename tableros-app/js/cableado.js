@@ -74,13 +74,16 @@ const propia = (o, k) => typeof k === 'string' && Object.prototype.hasOwnPropert
 const texto = (v, max = 40) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').slice(0, max);
 const rotulo = (s) => String(s == null ? '' : s).toUpperCase().replace(/\s+/g, ' ').trim();
 const K = (item, borne) => `${item}${SEP}${borne}`;
-const itemDeClave = (k) => k.slice(0, k.indexOf(SEP));
-const borneDeClave = (k) => k.slice(k.indexOf(SEP) + 1);
+// se corta por el ÚLTIMO separador: ningún borne lo lleva, pero el id de un aparato de un archivo roto podría
+const itemDeClave = (k) => k.slice(0, k.lastIndexOf(SEP));
+const borneDeClave = (k) => k.slice(k.lastIndexOf(SEP) + 1);
 const listaCables = (t) => (t && Array.isArray(t.cables) ? t.cables : []);
 const esExtremo = (x) => !!x && typeof x === 'object' && typeof x.item === 'string' && typeof x.borne === 'string';
 const esCable = (c) => !!c && typeof c === 'object' && esExtremo(c.de) && esExtremo(c.a);
 const parDe = (de, a) => [K(de.item, de.borne), K(a.item, a.borne)].sort().join(`${SEP}${SEP}`);
 const natural = (a, b) => String(a).localeCompare(String(b), 'es', { numeric: true });
+/** Sección en mm² para mostrar, con dos decimales como mucho: 0,75 no puede salir como 0,8. */
+const mm2 = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
 
 let BASE = null;
 /** Catálogo semilla como objeto por id, para cuando no se pasa el catálogo del usuario. */
@@ -167,7 +170,7 @@ export function nuevoCable(t, de, a, datos = {}, cat = null) {
 /** Saca un cable por id. Devuelve true si estaba. */
 export function quitarCable(t, id) {
   const antes = listaCables(t).length;
-  if (!antes) return false;
+  if (!antes || typeof id !== 'string' || !id) return false;
   t.cables = t.cables.filter((c) => !(c && c.id === id));
   return t.cables.length < antes;
 }
@@ -215,7 +218,10 @@ function ubicaciones(ev) {
   let m = UBICACIONES.get(ev);
   if (!m) {
     m = new Map();
-    ev.rieles.forEach((r) => r.items.forEach((e) => { if (!m.has(e.id)) m.set(e.id, { e, riel: r }); }));
+    ev.rieles.forEach((r) => {
+      if (!r || typeof r !== 'object' || !Array.isArray(r.items) || !r.geo) return;
+      r.items.forEach((e) => { if (e && typeof e === 'object' && !m.has(e.id)) m.set(e.id, { e, riel: r }); });
+    });
     UBICACIONES.set(ev, m);
   }
   return m;
@@ -233,12 +239,10 @@ export function posicionBorne(ev, cat, itemId, borneId) {
   const b = bornesDe(comp, u.e.it).find((x) => x.id === borneId);
   if (!b) return null;
   const g = u.riel.geo;
-  return {
-    x: g.x0 + u.e.x + b.x * u.e.ancho,
-    y: b.lado === 'arriba' ? g.yCentro - u.e.alto / 2 : g.yCentro + u.e.alto / 2,
-    lado: b.lado,
-    riel: u.riel.indice,
-  };
+  const x = g.x0 + u.e.x + b.x * u.e.ancho;
+  const y = b.lado === 'arriba' ? g.yCentro - u.e.alto / 2 : g.yCentro + u.e.alto / 2;
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null; // medidas rotas: no hay dónde dibujarlo
+  return { x, y, lado: b.lado, riel: u.riel.indice };
 }
 
 // ---------------------------------------------------------------------------
@@ -400,26 +404,31 @@ export function listaDeCables(t, ev, cat, opciones = {}) {
 }
 
 /**
- * Cable a comprar, por sección y color: [{ seccion, color, cantidad, metros }].
+ * Cable a comprar, por sección y color: [{ seccion, color, cantidad, metros, sinLargo }].
  * lista = listaDeCables(...); cantidadTableros = cuántos tableros iguales se arman.
+ * sinLargo = cuántos de esos cables no tienen largo (algún aparato sin ubicar en un riel): sus metros NO están sumados.
  */
 export function resumenDeCables(lista, cantidadTableros = 1) {
-  const veces = Math.max(1, Math.round(Number(cantidadTableros) || 1));
+  const pedidos = Math.round(Number(cantidadTableros));
+  const veces = Number.isFinite(pedidos) ? Math.max(1, Math.min(100000, pedidos)) : 1;
   const grupos = new Map();
   (Array.isArray(lista) ? lista : []).forEach((f) => {
     if (!f || !f.cable) return;
-    const seccion = Number(f.cable.seccion) || 0;
-    const color = String(f.cable.color || '');
+    const s = Number(f.cable.seccion);
+    const seccion = Number.isFinite(s) && s > 0 ? s : 0;
+    const color = typeof f.cable.color === 'string' ? f.cable.color : '';
     const k = `${seccion}|${color}`;
-    const g = grupos.get(k) || { seccion, color, cantidad: 0, mm: 0 };
+    const g = grupos.get(k) || { seccion, color, cantidad: 0, mm: 0, sinLargo: 0 };
+    const largo = Number(f.largoCorte);
     g.cantidad += veces;
-    g.mm += (Number(f.largoCorte) || 0) * veces;
+    if (Number.isFinite(largo) && largo > 0) g.mm += largo * veces;
+    else g.sinLargo += veces;
     grupos.set(k, g);
   });
   const ordenColor = (id) => { const k = COLORES.findIndex((c) => c.id === id); return k < 0 ? COLORES.length : k; };
   return [...grupos.values()]
     .sort((a, b) => b.seccion - a.seccion || ordenColor(a.color) - ordenColor(b.color) || natural(a.color, b.color))
-    .map((g) => ({ seccion: g.seccion, color: g.color, cantidad: g.cantidad, metros: Math.round(g.mm) / 1000 }));
+    .map((g) => ({ seccion: g.seccion, color: g.color, cantidad: g.cantidad, metros: Math.round(g.mm) / 1000, sinLargo: g.sinLargo }));
 }
 
 // ---------------------------------------------------------------------------
@@ -560,6 +569,7 @@ const M_FASES = M_R | M_S | M_T;
 const NOMBRE_IDENTIDAD = [[M_R, 'la fase R'], [M_S, 'la fase S'], [M_T, 'la fase T'], [M_N, 'el neutro'], [M_PE, 'la tierra']];
 const PROTECCIONES = new Set(['interruptor', 'diferencial', 'guardamotor']);
 const CON_CALIBRE = new Set(['interruptor', 'guardamotor']);
+const TIPO_CONFIABLE = new Set(['interruptor', 'diferencial', 'guardamotor', 'distribuidor', 'logo']);
 
 /** Qué conductor de la acometida es un borne, si se sabe: los bornes sueltos rotulados R, S, T o N y todo borne de tierra. */
 function identidadDe(ap, borne) {
@@ -790,7 +800,9 @@ function analizarCorrientes(ctx) {
  * Avisos: más de dos cables en un borne; aparato con parte de sus bornes de potencia sin conectar; sección menor a la
  *   que pide la tabla CALIBRE_MAXIMO para lo que el cable puede llegar a llevar; cable repetido; color de tierra mal
  *   usado; neutro unido a tierra; posible cortocircuito al cerrar un contacto.
- * Los cortocircuitos y las secciones solo se pueden revisar si el tablero tiene los bornes de acometida rotulados R, S, T, N.
+ * Los cortocircuitos a través de varios aparatos y las secciones solo se pueden revisar si el tablero tiene los bornes
+ * de acometida rotulados R, S, T, N. Sin ellos se revisa cable por cable: fase con tierra, neutro con tierra y, entre
+ * térmicas, diferencial, guardamotor, bloque de distribución y PLC de fábrica, fase con neutro.
  */
 export function revisarCableado(t, cat) {
   const ctx = contexto(t, cat);
@@ -806,6 +818,25 @@ export function revisarCableado(t, cat) {
   const conPolos = buscarCortos(ctx, 2, informados, cortos);
   buscarCortos(ctx, 3, informados, cortos);
   cortos.forEach((c) => res.push(c));
+
+  // Lo que se ve en el cable mismo, aunque el tablero no tenga los bornes de acometida rotulados: un cable que va
+  // de un borne de fase a uno de tierra, o de uno de fase a uno de neutro. Lo segundo solo se mira entre aparatos
+  // cuyos bornes se conocen bien (térmicas, diferencial, guardamotor, bloque de distribución y PLC de fábrica): en un
+  // contactor o en un borne de paso, un polo "de fase" puede llevar el neutro sin que esté mal.
+  const yaInformado = new Set(cortos.map((c) => c.cable));
+  ctx.validos.forEach((v) => {
+    if (yaInformado.has(v.cable.id)) return;
+    const extremos = [v.cable.de, v.cable.a].map((x) => { const ap = ctx.aparatos.get(x.item); return { ap, b: ap.porId.get(x.borne) }; });
+    const con = (tipo) => extremos.find((e) => e.b.tipo === tipo) || null;
+    const f = con('fase');
+    const n = con('neutro');
+    const pe = con('tierra');
+    const donde = (e) => `"${e.ap.nombre}" (borne ${e.b.id})`;
+    const confiable = (e) => TIPO_CONFIABLE.has(e.ap.modelo.clase) && !e.ap.modelo.respaldo;
+    if (pe && f) sumar('error', `Cortocircuito: este cable une un borne de fase de ${donde(f)} con la tierra de ${donde(pe)}.`, v.cable.de.item, v.cable.de.borne, v.cable.id);
+    else if (pe && n) sumar('aviso', `Este cable une el neutro de ${donde(n)} con la tierra de ${donde(pe)}. Revisalo: después del diferencial no se tienen que tocar.`, v.cable.de.item, v.cable.de.borne, v.cable.id);
+    else if (f && n && confiable(f) && confiable(n)) sumar('error', `Cortocircuito: este cable une un borne de fase de ${donde(f)} con el neutro de ${donde(n)}.`, v.cable.de.item, v.cable.de.borne, v.cable.id);
+  });
 
   // cables repetidos y cuántos cables llegan a cada borne
   const pares = new Set();
@@ -839,7 +870,7 @@ export function revisarCableado(t, cat) {
     const tiene = Number(cable.seccion);
     if (pide == null || !(tiene > 0) || tiene >= pide - 1e-9) return;
     const motivo = d.abajo < d.arriba ? `las protecciones que alimenta suman ${fmt(d.amperes)} A` : `la protección que tiene aguas arriba es de ${fmt(d.amperes)} A`;
-    sumar('aviso', `Sección chica: este cable es de ${fmt(tiene)} mm² y ${motivo}. La tabla pide al menos ${fmt(pide)} mm².`, cable.de.item, cable.de.borne, cable.id);
+    sumar('aviso', `Sección chica: este cable es de ${mm2(tiene)} mm² y ${motivo}. La tabla pide al menos ${mm2(pide)} mm².`, cable.de.item, cable.de.borne, cable.id);
   });
 
   // el verde-amarillo es solo para la tierra, y la tierra va solo en verde-amarillo
@@ -965,9 +996,12 @@ function rolDe(clase, etiqueta, ap) {
 /**
  * Genera el cableado PROPUESTO de un tablero hecho con la preselección "enfriador" (cualquier cantidad de unidades).
  * Encuentra cada aparato por su rótulo (GENERAL, SOP1, BOMBA 1, PLC 1, UNIDAD 1...) y por lo que es.
- * Devuelve { agregados, avisos: [textos], nota, supuestos, asignacion }.
+ * Devuelve { agregados, quitados, ajustados, avisos: [textos], nota, supuestos, asignacion }.
  * - Es una PROPUESTA A VERIFICAR: marca t.cableadoPropuesto = true y cada cable con propuesto: true.
  * - Se puede llamar dos veces: la segunda no duplica nada (y repone los cables propuestos que se hayan borrado).
+ * - Si el tablero cambió desde la pasada anterior (una unidad más, un aparato menos, otra asignación), saca los cables
+ *   propuestos que ya no corresponden (quitados), agranda la sección de los que quedaron chicos (ajustados) y agrega
+ *   los que faltan. Los cables cargados a mano no se tocan.
  * - Si el tablero no es de esa preselección o le faltan aparatos, cablea lo que reconoce y explica el resto en avisos.
  * opciones.asignacion = 'propuesta' (por defecto) o 'relevamiento': qué señal va a cada entrada del PLC (ver ASIGNACIONES_LOGO).
  */
@@ -976,7 +1010,7 @@ export function cablearPreseleccion(t, cat, opciones = {}) {
   const avisar = (s) => { if (!avisos.includes(s)) avisos.push(s); };
   const idAsig = opciones && propia(ASIGNACIONES_LOGO, opciones.asignacion) ? opciones.asignacion : 'propuesta';
   const asignacion = ASIGNACIONES_LOGO[idAsig];
-  const fin = (agregados) => ({ agregados, avisos, nota: NOTA_PROPUESTA, supuestos: SUPUESTOS_CABLEADO, asignacion: idAsig });
+  const fin = (agregados, quitados = 0, ajustados = 0) => ({ agregados, quitados, ajustados, avisos, nota: NOTA_PROPUESTA, supuestos: SUPUESTOS_CABLEADO, asignacion: idAsig });
   if (!t || typeof t !== 'object') { avisar('No hay un tablero abierto.'); return fin(0); }
 
   const c = cat || catalogoBase();
@@ -1016,16 +1050,24 @@ export function cablearPreseleccion(t, cat, opciones = {}) {
   const salida = (a, numero, lado) => (a && a.modelo.salidas[numero - 1] ? P(a, a.modelo.salidas[numero - 1][lado]) : null);
 
   // --- alta de cables sin duplicar ---
-  const existentes = new Set();
-  listaCables(t).forEach((x) => { if (esCable(x)) existentes.add(parDe(x.de, x.a)); });
+  const existentes = new Map(); // par de bornes -> cable que ya los une
+  listaCables(t).forEach((x) => { if (esCable(x) && !existentes.has(parDe(x.de, x.a))) existentes.set(parDe(x.de, x.a), x); });
+  let ajustados = 0;
+  const vigentes = new Set(); // todo lo que pide la propuesta de hoy, esté ya puesto o no
   let agregados = 0;
   const conectar = (de, a, datos) => {
     if (!de || !a || (de.item === a.item && de.borne === a.borne)) return;
     const par = parDe(de, a);
-    if (existentes.has(par)) return;
+    vigentes.add(par);
+    const ya = existentes.get(par);
+    if (ya) {
+      // un cable propuesto que quedó chico porque ahora alimenta más cosas (una unidad más en la cadena) se agranda;
+      // nunca se achica ni se toca uno cargado a mano
+      if (ya.propuesto === true && datos && datos.seccion > 0 && !(Number(ya.seccion) >= datos.seccion)) { ya.seccion = datos.seccion; ajustados += 1; }
+      return;
+    }
     try {
-      nuevoCable(t, de, a, { ...datos, propuesto: true }, c);
-      existentes.add(par);
+      existentes.set(par, nuevoCable(t, de, a, { ...datos, propuesto: true }, c));
       agregados += 1;
     } catch (e) {
       avisar(`No se pudo agregar un cable: ${e.message}`);
@@ -1230,7 +1272,7 @@ export function cablearPreseleccion(t, cat, opciones = {}) {
     if (eSerie) {
       let origen = null;
       if (kTemp && kShelly) {
-        conectar(P(temp, kTemp.na), P(shelly, kShelly.comun), mando('blanco', marcaE(eSerie)));
+        conectar(P(temp, kTemp.na), P(shelly, kShelly.comun), mando('blanco')); // otra red: sin la marca de la entrada
         origen = P(shelly, kShelly.na);
       } else if (kTemp) origen = P(temp, kTemp.na);
       else if (kShelly) origen = P(shelly, kShelly.na);
@@ -1327,7 +1369,8 @@ export function cablearPreseleccion(t, cat, opciones = {}) {
     const auxGm = conNA(gm);
     if (auxGm) {
       conectar(salida(plc, 1, 1), P(gm, auxGm.comun), mando('gris', marcaQ(1, i)));
-      conectar(P(gm, auxGm.na), bobina(kSop, 0), mando('gris', marcaQ(1, i)));
+      // del otro lado del auxiliar es otra red: va sin marca propia (numerarCables le da un número)
+      conectar(P(gm, auxGm.na), bobina(kSop, 0), mando('gris'));
     } else {
       conectar(salida(plc, 1, 1), bobina(kSop, 0), mando('gris', marcaQ(1, i)));
     }
@@ -1363,6 +1406,15 @@ export function cablearPreseleccion(t, cat, opciones = {}) {
   cadena(neutroControl, neutroMando());
   cadena(neutroBobinas, neutroMando());
 
+  // Los cables de una propuesta anterior que la de hoy ya no pide (se agregó una unidad, se sacó un aparato, se
+  // cambió la asignación de entradas) se sacan: si quedaran, se mezclarían dos repartos y habría bornes con tres cables.
+  // Los cargados a mano (sin propuesto: true) no se tocan nunca.
+  const antes = listaCables(t).length;
+  if (antes) t.cables = t.cables.filter((x) => !(esCable(x) && x.propuesto === true && !vigentes.has(parDe(x.de, x.a))));
+  const quitados = antes - listaCables(t).length;
+  if (quitados) avisar(`Se ${quitados === 1 ? 'sacó 1 cable propuesto' : `sacaron ${quitados} cables propuestos`} de una pasada anterior que ya no ${quitados === 1 ? 'corresponde' : 'corresponden'} a este tablero.`);
+
   if (listaCables(t).some((x) => x && x.propuesto === true)) t.cableadoPropuesto = true;
-  return fin(agregados);
+  if (ajustados) avisar(`Se agrandó la sección de ${ajustados === 1 ? '1 cable propuesto' : `${ajustados} cables propuestos`} porque ahora ${ajustados === 1 ? 'alimenta' : 'alimentan'} más aparatos.`);
+  return fin(agregados, quitados, ajustados);
 }

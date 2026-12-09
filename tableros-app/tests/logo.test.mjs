@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   BLOQUES, DIFERENCIAS, MODELO, AVISO_GRABAR, bloqueDe, leerRef, negada, nuevoPrograma, agregarBloque, quitarBloque, conectar,
-  renumerarBloques, ordenDeEvaluacion, usosDelPrograma, validarPrograma, sanearPrograma, parametrosDe, textoTiempo, tiempoEnLogo, textoDias,
+  renumerarBloques, acomodarDiagrama, ordenDeEvaluacion, usosDelPrograma, validarPrograma, sanearPrograma, parametrosDe, textoTiempo, tiempoEnLogo, textoDias,
 } from '../js/logo/bloques.js';
 import { crearMotor } from '../js/logo/motor.js';
 import { programaEnfriador, TIEMPOS_ENFRIADOR, EJEMPLOS } from '../js/logo/ejemplos.js';
@@ -973,7 +973,7 @@ test('sanear: un programa bueno pasa igual y uno a medio armar también', () => 
   const sucio = sanearPrograma({
     version: 1, modelo: '230RCE', nombre: `uno\u0000dos${'x'.repeat(200)}`, ejemplo: 'sí', aVerificar: true, otra: { cosa: 1 },
     supuestos: ['confirmar', 7, { a: 1 }, ''], nombres: { I1: 'Marcha', I9: 'no existe', constructor: 'x', Q1: 12, M64: 'última' },
-    bloques: [{ id: 'B001', tipo: 'OR', entradas: ['I1', { de: 'M64', negada: true, extra: 1 }, { de: 'I2', negada: 'no' }], x: 1e9, y: 'abajo', nota: 5, raro: true }],
+    bloques: [{ id: 'B001', tipo: 'OR', entradas: ['I1', { de: 'M64', negada: true, extra: 1 }, { de: 'I2', negada: false }], x: 1e9, y: 'abajo', nota: 5, raro: true }],
     salidas: { Q1: 'B001', M3: null, M64: 'B001' },
   });
   assert.equal(sucio.nombre.length, 80);
@@ -1300,4 +1300,186 @@ test('tiempos y días escritos para leer y para cargar en el equipo', () => {
   assert.equal(textoDias([2]), 'martes');
   assert.equal(textoDias([]), 'ningún día');
   assert.equal(textoDias([5, 6, 0]), 'viernes a domingo');
+});
+
+// ---------------------------------------------------------------------------
+// Casos adversos agregados en la revisión
+// ---------------------------------------------------------------------------
+test('revisión: una conexión con "negada" que no es sí o no se rechaza, no se pierde en silencio', () => {
+  for (const n of ['si', 'true', 1, 0, null, {}, []]) {
+    const ref = { de: 'I1', negada: n };
+    assert.equal(leerRef(ref), null, `negada: ${JSON.stringify(n)}`);
+    assert.throws(() => sanearPrograma({ bloques: [{ id: 'B001', tipo: 'AND', entradas: [ref] }] }), /negada/);
+    assert.throws(() => sanearPrograma({ bloques: [], salidas: { Q1: ref } }), /negada/);
+    const p = nuevoPrograma();
+    agregarBloque(p, 'AND');
+    assert.throws(() => conectar(p, 'B001', 0, ref), /negada/);
+    p.bloques[0].entradas[0] = ref; // puesta a mano, sin pasar por conectar
+    assert.ok(errores(p).some((x) => x.codigo === 'referencia'));
+    assert.throws(() => crearMotor(p), /No se puede simular/);
+  }
+  assert.deepEqual(leerRef({ de: 'I1', negada: false }), { de: 'I1', negada: false, clase: 'I' });
+  assert.deepEqual(leerRef({ de: 'I1' }), { de: 'I1', negada: false, clase: 'I' });
+});
+
+test('revisión: el listado de algo que no es un programa no rompe y deja el error a la vista', () => {
+  for (const cosa of [null, undefined, 0, '', 'hola', [], {}, { bloques: null }, { bloques: {} }, { bloques: 'B001' }]) {
+    const l = listadoDelPrograma(cosa);
+    assert.equal(l.cantidadDeBloques, 0);
+    assert.equal(l.errores, 1);
+    assert.deepEqual(l.bloques, []);
+    assert.equal(l.entradas.length, 8);
+    assert.equal(l.salidas.length, 4);
+    assert.ok(l.avisos.some((a) => /no es un programa/.test(a)));
+    assert.ok(l.avisos.indexOf(AVISO_GRABAR) >= 0);
+    assert.ok(textoDelPrograma(cosa).includes('no es un programa'));
+  }
+  // bloques que no son bloques dentro de la lista: se saltean y cuentan como error
+  const raro = listadoDelPrograma({ bloques: [null, 5, 'B001', {}, { id: 'constructor', tipo: 'AND' }], salidas: [] });
+  assert.equal(raro.cantidadDeBloques, 0);
+  assert.ok(raro.errores >= 5);
+});
+
+test('revisión: validar marca entradas, valores y salidas en un formato que no se entiende', () => {
+  const base = () => unBloque('retardo-conexion', ['I1'], { T: 2 });
+  let p = base();
+  p.bloques[0].entradas = 'I1';
+  assert.ok(errores(p).some((x) => x.codigo === 'referencia' && x.bloque === 'B001'));
+  assert.throws(() => crearMotor(p), /No se puede simular/);
+  p = base();
+  p.bloques[0].parametros = 'T=2';
+  assert.ok(errores(p).some((x) => x.codigo === 'parametro' && x.bloque === 'B001'));
+  p = base();
+  p.bloques[0].parametros = [2];
+  assert.ok(errores(p).some((x) => x.codigo === 'parametro'));
+  p = base();
+  p.salidas = ['B001'];
+  assert.ok(errores(p).some((x) => x.codigo === 'formato'));
+  assert.throws(() => crearMotor(p), /No se puede simular/);
+  // sin lista de salidas se puede simular: todas quedan apagadas
+  p = base();
+  delete p.salidas;
+  assert.ok(!errores(p).some((x) => x.codigo === 'formato'));
+  assert.deepEqual(crearMotor(p).paso(100, { I1: true }).salidas, { Q1: false, Q2: false, Q3: false, Q4: false });
+});
+
+test('revisión: temporizador semanal sin hora de apagado avisa que queda siempre prendido', () => {
+  const p = unBloque('temporizador-semanal', [], { dias: [3], enciende: 600, apaga: null });
+  const avisos = validarPrograma(p).filter((x) => x.nivel === 'aviso' && x.codigo === 'parametro');
+  assert.equal(avisos.length, 1);
+  assert.match(avisos[0].texto, /siempre prendido/);
+  const m = crearMotor(p);
+  assert.equal(m.paso(0, {}, { dia: 1, minutos: 0 }).salidas.Q1, true, 'el lunes, antes del primer encendido, ya está prendido');
+  assert.equal(m.paso(0, {}, { dia: 3, minutos: 599 }).salidas.Q1, true);
+});
+
+test('revisión: el ejemplo aguanta opciones mal formadas y no toma tiempos que no sirven', () => {
+  const normal = JSON.stringify(programaEnfriador());
+  for (const op of [null, undefined, {}, { tiempos: null }, { tiempos: 'x' }, { tiempos: [] }, { unidad: '3' }, { unidad: 0 }, { unidad: -1 }, { unidad: 1.5 },
+    { tiempos: { secado: Infinity, purga: NaN, mojadoPrevio: -1, faltaDeAgua: '10', entrePurgas: 1e12, otra: 5 } }]) {
+    assert.equal(JSON.stringify(programaEnfriador(op)), normal, JSON.stringify(op));
+  }
+  const heredado = Object.create({ secado: 1 });
+  assert.equal(JSON.stringify(programaEnfriador({ tiempos: heredado })), normal, 'un tiempo heredado no cuenta');
+  // tableros de 1 y de 12 unidades: mismo programa, cambia solo el nombre
+  const una = programaEnfriador({ unidad: 1 });
+  const doce = programaEnfriador({ unidad: 12 });
+  assert.match(una.nombre, /unidad 1 /);
+  assert.match(doce.nombre, /unidad 12 /);
+  assert.deepEqual(doce.bloques, una.bloques);
+  assert.deepEqual(errores(doce), []);
+  // tiempos en cero: valen, el programa sigue sin errores y no se cuelga
+  const ceros = programaEnfriador({ tiempos: { mojadoPrevio: 0, secado: 0, entrePurgas: 0, purga: 0, purgaAlParar: 0, faltaDeAgua: 0 } });
+  assert.deepEqual(errores(ceros), []);
+  const m = crearMotor(ceros);
+  const est = m.paso(100, { I1: true, I2: true, I4: true });
+  assert.equal(est.salidas.Q2, true);
+  assert.equal(est.salidas.Q1, true, 'sin mojado previo el soplador arranca con la bomba');
+  assert.equal(m.paso(100, { I2: false }).salidas.Q4, true, 'sin espera la alarma es inmediata');
+  // llamadas repetidas: cada una da un programa nuevo, sin datos compartidos
+  const a = programaEnfriador();
+  a.bloques[0].entradas[0] = 'I8';
+  a.supuestos.push('x');
+  a.nombres.I1 = 'otra';
+  assert.equal(JSON.stringify(programaEnfriador()), normal);
+});
+
+test('revisión: el simulador aguanta pasos y relojes mal formados y da lo mismo con pasos irregulares', () => {
+  const m = crearMotor(programaEnfriador());
+  assert.equal(m.paso().ciclo, 1);
+  assert.equal(m.paso(-5).tiempo, 0);
+  assert.equal(m.paso(NaN, 'x').tiempo, 0);
+  assert.equal(m.paso('100', null, 'x').tiempo, 0);
+  assert.equal(m.paso(Infinity).tiempo, 0);
+  const est = m.paso(10, { I1: 'true', I2: 1, I3: 'sí', toString: true, I9: true, constructor: true });
+  assert.deepEqual(est.entradas, { I1: false, I2: true, I3: false, I4: false, I5: false, I6: false, I7: false, I8: false });
+  // tocar el estado devuelto no cambia el simulador
+  est.salidas.Q1 = true;
+  est.bloques.B001.salida = 'x';
+  assert.equal(m.estado().salidas.Q1, false);
+  assert.equal(m.estado().bloques.B001.salida, false);
+  // reloj que no vale: se ignora y sigue el propio
+  const r = crearMotor(nuevoPrograma(), { reloj: { dia: 7, minutos: 0 } });
+  assert.deepEqual(r.estado().reloj, { dia: 1, minutos: 0 });
+  assert.deepEqual(r.paso(0, {}, { dia: '2', minutos: 0 }).reloj, { dia: 1, minutos: 0 });
+  assert.deepEqual(r.paso(0, {}, { dia: 2, minutos: 1440 }).reloj, { dia: 1, minutos: 0 });
+  assert.deepEqual(r.paso(60000, {}, { dia: 6, minutos: 1439 }).reloj, { dia: 6, minutos: 1439 });
+  assert.deepEqual(r.paso(60000).reloj, { dia: 0, minutos: 0 }, 'del sábado a la noche pasa al domingo');
+  // el programa cambia después de crear el motor: el motor sigue con su copia
+  const p = programaEnfriador();
+  const copia = crearMotor(p);
+  p.bloques.length = 0;
+  p.salidas = {};
+  assert.equal(copia.paso(10, { I1: true, I2: true, I4: true }).salidas.Q2, true);
+  // misma secuencia del ejemplo con pasos parejos y con pasos irregulares (todos caen en segundos enteros)
+  const guion = [[0, { I1: true, I2: true, I4: true }], [100000, { I2: false }], [500000, { I2: true }], [900000, { I1: false }]];
+  const correr = (dts) => {
+    const mm = crearMotor(programaEnfriador());
+    const ev = [];
+    let antes = '';
+    let t = 0;
+    let k = 0;
+    let dt = 0;
+    while (t <= 1300000) {
+      const g = guion.find((x) => x[0] === t);
+      const s = mm.paso(dt, g ? g[1] : undefined).salidas;
+      const ahora = Object.keys(s).filter((q) => s[q]).join('');
+      if (ahora !== antes) { ev.push(`${t} ${ahora}`); antes = ahora; }
+      dt = dts[k % dts.length];
+      k += 1;
+      t += dt;
+    }
+    return ev;
+  };
+  const esperado = ['0 Q2', '30000 Q1Q2', '100000 Q1', '280000 Q1Q4', '400000 Q4', '500000 Q2', '530000 Q1Q2', '900000 Q1Q3', '1080000 Q1', '1200000 '];
+  assert.deepEqual(correr([1000]), esperado);
+  assert.deepEqual(correr([100]), esperado);
+  assert.deepEqual(correr([250, 750, 1000, 500, 500]), esperado);
+});
+
+test('revisión: acomodar el diagrama aguanta opciones vacías y programas con lazos', () => {
+  const p = programaEnfriador();
+  const antes = JSON.stringify(p);
+  assert.equal(JSON.stringify(acomodarDiagrama(p, null)), antes);
+  assert.equal(JSON.stringify(acomodarDiagrama(p, undefined)), antes);
+  const lazo = nuevoPrograma();
+  agregarBloque(lazo, 'NOT', { entradas: ['B002'] });
+  agregarBloque(lazo, 'NOT', { entradas: ['B001'] });
+  acomodarDiagrama(lazo, null);
+  lazo.bloques.forEach((b) => { assert.ok(Number.isFinite(b.x) && Number.isFinite(b.y)); });
+});
+
+test('revisión: agregar un bloque con un valor que no sirve da error y no agrega nada', () => {
+  const p = nuevoPrograma();
+  for (const parametros of [{ T: '30' }, { T: -1 }, { T: NaN }, { T: null }, { T: 1e9 }]) {
+    assert.throws(() => agregarBloque(p, 'retardo-conexion', { entradas: ['I1'], parametros }), /no vale/, JSON.stringify(parametros));
+  }
+  assert.throws(() => agregarBloque(p, 'contador', { parametros: { On: 2.5 } }), /no vale/);
+  assert.throws(() => agregarBloque(p, 'rele-impulsos', { parametros: { prioridad: 'toString' } }), /no vale/);
+  assert.throws(() => agregarBloque(p, 'temporizador-semanal', { parametros: { dias: [7] } }), /no vale/);
+  assert.equal(p.bloques.length, 0);
+  // lo que no se nombra toma el valor por defecto, y el cero vale
+  assert.deepEqual(agregarBloque(p, 'retardo-conexion', { parametros: {} }).parametros, { T: 5 });
+  assert.deepEqual(agregarBloque(p, 'retardo-conexion', { parametros: { T: 0 } }).parametros, { T: 0 });
+  assert.deepEqual(agregarBloque(p, 'retardo-conexion', { parametros: null }).parametros, { T: 5 });
 });

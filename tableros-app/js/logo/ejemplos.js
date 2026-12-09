@@ -16,6 +16,8 @@ export const TIEMPOS_ENFRIADOR = {
   faltaDeAgua: 180, // cuánto se espera sin agua antes de dar alarma
 };
 
+const TIEMPO_MAXIMO = 99 * 3600 + 59 * 60; // 99:59 horas, el tope del equipo
+
 /**
  * Programa de ejemplo para UNA unidad de enfriador evaporativo (cada unidad tiene su propio LOGO!).
  *
@@ -35,9 +37,14 @@ export const TIEMPOS_ENFRIADOR = {
  * opciones.unidad = número de unidad, solo para el nombre. opciones.tiempos = tiempos distintos a los de muestra.
  */
 export function programaEnfriador(opciones = {}) {
-  const { unidad = null, tiempos = {} } = opciones || {};
+  const { unidad = null } = opciones || {};
+  const tiempos = (opciones && opciones.tiempos) || {};
   const t = { ...TIEMPOS_ENFRIADOR };
-  Object.keys(TIEMPOS_ENFRIADOR).forEach((k) => { if (typeof tiempos[k] === 'number' && tiempos[k] >= 0) t[k] = tiempos[k]; });
+  // Un tiempo que no es un número que sirva (negativo, infinito, un texto) no se usa: queda el de muestra.
+  Object.keys(TIEMPOS_ENFRIADOR).forEach((k) => {
+    const v = Object.prototype.hasOwnProperty.call(tiempos, k) ? tiempos[k] : undefined;
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= TIEMPO_MAXIMO) t[k] = v;
+  });
 
   const p = nuevoPrograma(`Enfriador evaporativo${Number.isInteger(unidad) && unidad > 0 ? ` · unidad ${unidad}` : ''} (ejemplo)`);
   p.ejemplo = true;
