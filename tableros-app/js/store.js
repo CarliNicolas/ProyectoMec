@@ -345,7 +345,8 @@ function sanearCables(lista, items) {
     vistos.add(id);
     salida.push({
       id, de, a, seccion: numero(c.seccion, 1.5, 0.1, 400), color: /^[a-z-]{1,20}$/.test(String(c.color)) ? String(c.color) : 'negro',
-      tipo: TIPOS_CABLE.includes(c.tipo) ? c.tipo : 'mando', etiqueta: texto(c.etiqueta, 16),
+      tipo: TIPOS_CABLE.includes(c.tipo) ? c.tipo : 'mando', etiqueta: texto(c.etiqueta, 40),
+      ...(c.propuesto === true ? { propuesto: true } : {}),
     });
   });
   return salida;
