@@ -1,10 +1,10 @@
-// Publicación de la app de Maderas Roca en Cloudflare: sirve esta carpeta tal cual, sin compilar.
-// Publicar desde maderas-app/: npx wrangler deploy
+// Publicación de la app de Maderas Roca en Cloudflare.
+// El worker lleva adentro los archivos de la app (ver scripts/empaquetar.mjs).
+// Publicar desde maderas-app/: npm run deploy
 {
   "name": "maderas-roca",
+  "main": "dist/worker.js",
   "compatibility_date": "2026-01-01",
-  "assets": {
-    "directory": "./",
-    "not_found_handling": "single-page-application"
-  }
+  "workers_dev": true,
+  "preview_urls": false
 }
