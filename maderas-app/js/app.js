@@ -215,14 +215,14 @@ function vistaPrecio() {
         <div><h2>Presupuesto Nº ${p.numero}</h2><p>${esc(p.cliente || 'Cliente')} · ${esc(c.lista)}<br>Fecha ${fecha(c.fecha)} · válido hasta ${fecha(c.vence)}</p></div>
       </div>
       <table class="tabla-precio">
-        <thead><tr><th>Detalle</th><th class="n">Cantidad</th><th class="n">Unitario</th><th class="n">Importe</th></tr></thead>
-        <tbody>${c.items.map((i) => `<tr><td>${esc(i.detalle)}</td><td class="n">${num(i.cantidad)} ${i.unidad}</td><td class="n">${pesos(i.unitario)}</td><td class="n">${pesos(i.importe)}</td></tr>`).join('')}</tbody>
+        <thead><tr><th>Detalle</th><th class="n col-det">Cantidad</th><th class="n col-det">Unitario</th><th class="n">Importe</th></tr></thead>
+        <tbody>${c.items.map((i) => `<tr><td>${esc(i.detalle)}<small class="solo-movil">${num(i.cantidad)} ${i.unidad} × ${pesos(i.unitario)}</small></td><td class="n col-det">${num(i.cantidad)} ${i.unidad}</td><td class="n col-det">${pesos(i.unitario)}</td><td class="n">${pesos(i.importe)}</td></tr>`).join('')}</tbody>
         <tfoot>
-          <tr><td colspan="3">Subtotal</td><td class="n">${pesos(c.subtotal)}</td></tr>
-          ${c.ajuste ? `<tr><td colspan="3">Lista ${esc(c.lista)}</td><td class="n">${pesos(c.ajuste)}</td></tr>` : ''}
-          ${c.aplicaMinimo ? `<tr><td colspan="3">Se aplica el mínimo de pedido</td><td class="n">${pesos(c.precios.minimo)}</td></tr>` : ''}
-          <tr><td colspan="3">IVA ${Math.round(c.precios.iva * 100)}%</td><td class="n">${pesos(c.iva)}</td></tr>
-          <tr class="total"><td colspan="3">Total</td><td class="n">${pesos(c.total)}</td></tr>
+          <tr><td colspan="3" class="col-pie">Subtotal</td><td class="n">${pesos(c.subtotal)}</td></tr>
+          ${c.ajuste ? `<tr><td colspan="3" class="col-pie">Lista ${esc(c.lista)}</td><td class="n">${pesos(c.ajuste)}</td></tr>` : ''}
+          ${c.aplicaMinimo ? `<tr><td colspan="3" class="col-pie">Se aplica el mínimo de pedido</td><td class="n">${pesos(c.precios.minimo)}</td></tr>` : ''}
+          <tr><td colspan="3" class="col-pie">IVA ${Math.round(c.precios.iva * 100)}%</td><td class="n">${pesos(c.iva)}</td></tr>
+          <tr class="total"><td colspan="3" class="col-pie">Total</td><td class="n">${pesos(c.total)}</td></tr>
         </tfoot>
       </table>
       <p class="ayuda">Los precios de este presupuesto quedan guardados: si después cambia la lista, este no cambia.</p>

@@ -1,6 +1,6 @@
 // Service worker: guarda la app en el dispositivo para que funcione sin conexión.
 // Al publicar una versión nueva, cambiar VERSION para que los dispositivos la tomen.
-const VERSION = 'maderas-roca-v1';
+const VERSION = 'maderas-roca-v2';
 const ARCHIVOS = [
   './', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/barras.js', 'js/cajon.js', 'js/calculo.js', 'js/cotizador.js', 'js/datos.js', 'js/estado.js',

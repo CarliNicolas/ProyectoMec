@@ -32,7 +32,7 @@ export function svgPlaca(placa, opciones = {}) {
     const texto = hecha ? '#FFFFFF' : '#1C2E1A';
     const attrs = interactivo ? ` data-accion="cortar" data-indice="${i}" class="pieza-tocable"` : '';
     partes.push(`<g${attrs}><rect x="${p.x}" y="${p.y}" width="${p.l}" height="${p.w}" fill="${fill}" stroke="#1C2E1A" stroke-width="${base / 8}"/>`);
-    const fs = Math.min(base * 2.3, p.w / 3, p.l / (Math.max(String(p.nombre).length, 9) * 0.62));
+    const fs = Math.min(base * 1.9, p.w / 3, p.l / (Math.max(String(p.nombre).length, 9) * 0.62));
     if (fs >= base * 0.6) {
       const cx = p.x + p.l / 2, cy = p.y + p.w / 2;
       partes.push(`<text x="${cx}" y="${cy - fs * 0.15}" font-size="${fs}" font-weight="600" fill="${texto}" text-anchor="middle">${esc(p.nombre)}${hecha ? ' ✓' : ''}</text>`);
