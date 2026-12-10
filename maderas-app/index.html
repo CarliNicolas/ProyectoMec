@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Maderas Roca · Cortes y presupuestos</title>
+<meta name="description" content="Plano de corte optimizado, listones y presupuesto listo para WhatsApp.">
+<meta name="theme-color" content="#427139">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Roca Cortes">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="cabecera">
+  <img class="logo" src="img/logo-blanco.png" alt="Maderas Roca" width="64" height="51">
+  <div class="cabecera-texto"><span class="app-nombre">Cortes y presupuestos</span><h1 id="titulo-pantalla">Pedido</h1></div>
+  <button id="btn-instalar" class="btn btn-claro" data-accion="instalar" hidden>Instalar</button>
+</header>
+<main id="contenido"></main>
+<nav id="nav" class="navegacion" aria-label="Pantallas"></nav>
+<div id="aviso" class="aviso" role="status" hidden></div>
+
+<dialog id="dialogo-pegar">
+  <form id="form-pegar" method="dialog">
+    <h2>Pegar lista de piezas</h2>
+    <p class="ayuda">Una pieza por fila: nombre, largo, ancho y cantidad. Sirve copiar desde Excel o un mensaje de WhatsApp, por ejemplo <em>Lateral 1200 x 980 x 2</em>.</p>
+    <textarea id="texto-pegar" rows="8" placeholder="Lateral 1200 x 980 x 2&#10;Estante 1162 x 500 x 3"></textarea>
+    <div class="acciones"><button class="btn" value="cancelar">Cancelar</button><button class="btn btn-principal" value="ok">Agregar piezas</button></div>
+  </form>
+</dialog>
+
+<dialog id="dialogo-ios">
+  <form method="dialog">
+    <h2>Instalar en iPhone</h2>
+    <p>En Safari, tocá <strong>Compartir</strong> (el cuadrado con la flecha) y después <strong>Agregar a inicio</strong>.</p>
+    <div class="acciones"><button class="btn btn-principal">Entendido</button></div>
+  </form>
+</dialog>
+<noscript>Esta app necesita JavaScript.</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+tests
+node_modules
+package.json
+wrangler.jsonc
+.assetsignore
+README.md
