@@ -41,7 +41,7 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
   marca('instalar');
   const bi = await app('#btn-instalar').boundingBox();
   await pg.evaluate(([x, y]) => window.dedo(x, y), [bi.x + bi.width / 2, bi.y + bi.height / 2]); await esperar(700);
-  await pg.evaluate(() => window.toque()); await esperar(2600);
+  await pg.evaluate(() => window.toque()); await esperar(3900);
   await frame.evaluate(() => { document.getElementById('btn-instalar').hidden = true; });
 
   // Pedido
