@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<style>
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 1080px; height: 1920px; overflow: hidden; }
+body { background: radial-gradient(120% 80% at 50% 0%, #2A4127 0%, #1C2E1A 60%); font-family: Inter, Arial, sans-serif; color: #fff; position: relative; }
+.arriba { position: absolute; left: 70px; right: 70px; top: 64px; height: 250px; display: flex; flex-direction: column; justify-content: center; }
+.marca { position: absolute; right: 70px; top: 58px; width: 96px; opacity: .95; }
+.paso { display: inline-block; align-self: flex-start; background: #E30613; color: #fff; font: 700 26px Inter; letter-spacing: .08em; text-transform: uppercase; border-radius: 999px; padding: 8px 22px; margin-bottom: 18px; }
+.titulo { font: 700 62px/1.08 Rubik, Inter, sans-serif; max-width: 820px; }
+.sub { font-size: 30px; line-height: 1.35; color: #C9D6C3; margin-top: 12px; max-width: 860px; }
+.cambia { transition: opacity .35s ease, transform .35s ease; }
+.cambia.saliendo { opacity: 0; transform: translateY(14px); }
+.tel { position: absolute; left: 50%; top: 340px; width: 719px; height: 1513px; margin-left: -359.5px; background: #0d110c; border-radius: 86px; padding: 18px; box-shadow: 0 40px 90px rgba(0,0,0,.5), inset 0 0 0 3px #3a4538; }
+.pantalla { width: 683px; height: 1477px; border-radius: 70px; overflow: hidden; position: relative; background: #F4F2E8; }
+iframe { width: 390px; height: 844px; border: 0; transform: scale(1.75); transform-origin: 0 0; display: block; }
+.dedo { position: absolute; width: 74px; height: 74px; margin: -37px 0 0 -37px; border-radius: 50%; background: rgba(255,255,255,.55); border: 4px solid #fff; box-shadow: 0 6px 20px rgba(0,0,0,.35); z-index: 20; opacity: 0; transition: left .45s cubic-bezier(.3,.7,.3,1), top .45s cubic-bezier(.3,.7,.3,1), opacity .25s; pointer-events: none; }
+.dedo.toque { animation: toque .35s ease; }
+@keyframes toque { 50% { transform: scale(.72); background: rgba(125,180,109,.8); } }
+.tapa { position: absolute; inset: 0; z-index: 30; background: #1C2E1A; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 90px; transition: opacity .6s ease; }
+.tapa.oculta { opacity: 0; pointer-events: none; }
+.tapa img.logo { width: 260px; margin-bottom: 70px; }
+.tapa h1 { font: 700 92px/1.05 Rubik, Inter, sans-serif; margin-bottom: 34px; }
+.tapa p { font-size: 38px; line-height: 1.4; color: #C9D6C3; }
+.tapa .chip { margin-top: 56px; background: #427139; border-radius: 999px; padding: 18px 40px; font: 700 34px Inter; }
+.tapa .qr { width: 330px; background: #fff; padding: 18px; border-radius: 26px; margin: 46px 0 22px; }
+.tapa .url { font: 700 34px Inter; color: #9FC1A5; }
+.franja { position: absolute; left: 0; right: 0; bottom: 0; height: 14px; background: #E30613; z-index: 40; }
+</style></head>
+<body>
+<img class="marca" src="logo-blanco.png" alt="">
+<div class="arriba cambia" id="texto"><span class="paso" id="paso">Paso 1</span><div class="titulo" id="titulo"></div><div class="sub" id="sub"></div></div>
+<div class="tel"><div class="pantalla"><iframe id="app" src="about:blank"></iframe></div></div>
+<div class="dedo" id="dedo"></div>
+<div class="tapa" id="intro"><img class="logo" src="logo-blanco.png" alt=""><h1>Cortes y presupuestos, en el celular</h1><p>Cómo usar la app de Maderas Roca, paso a paso</p><span class="chip">1 minuto y medio</span></div>
+<div class="tapa oculta" id="final"><img class="logo" src="logo-blanco.png" alt="" style="width:200px;margin-bottom:40px"><h1 style="font-size:78px">Probala una semana gratis</h1><p>Con sus precios cargados. Después, abono mensual o pago único.</p><img class="qr" src="qr.png" alt=""><div class="url">maderas-roca.nicoc2015.workers.dev</div></div>
+<div class="franja"></div>
+<script>
+window.rotulo = (paso, titulo, sub) => new Promise((ok) => {
+  const t = document.getElementById('texto');
+  t.classList.add('saliendo');
+  setTimeout(() => {
+    document.getElementById('paso').textContent = paso;
+    document.getElementById('titulo').textContent = titulo;
+    document.getElementById('sub').textContent = sub || '';
+    t.classList.remove('saliendo'); ok();
+  }, 350);
+});
+window.dedo = (x, y, visible = true) => { const d = document.getElementById('dedo'); d.style.left = x + 'px'; d.style.top = y + 'px'; d.style.opacity = visible ? 1 : 0; };
+window.toque = () => { const d = document.getElementById('dedo'); d.classList.remove('toque'); void d.offsetWidth; d.classList.add('toque'); };
+window.tapa = (id, visible) => document.getElementById(id).classList.toggle('oculta', !visible);
+</script>
+</body></html>
