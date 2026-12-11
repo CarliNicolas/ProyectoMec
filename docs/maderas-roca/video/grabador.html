@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grabador de voz · Video Maderas Roca</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #F4F2E8; color: #2B3428; font: 16px/1.5 Inter, system-ui, "Segoe UI", Roboto, Arial, sans-serif; }
+header { background: #427139; color: #fff; padding: 22px 28px; }
+header h1 { margin: 0 0 4px; font: 700 26px Rubik, system-ui, sans-serif; }
+header p { margin: 0; color: #DCEBD6; }
+main { max-width: 920px; margin: 0 auto; padding: 20px 20px 120px; }
+.caja { background: #fff; border-radius: 14px; padding: 18px 20px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(28,46,26,.08); }
+.instrucciones ol { margin: 6px 0 0; padding-left: 22px; }
+.mic { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+select { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid #C9CFBE; min-width: 260px; }
+.nivel { flex: 1; min-width: 160px; height: 14px; background: #E6E9DF; border-radius: 7px; overflow: hidden; }
+.nivel span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #7DB46D, #427139 70%, #E30613); transition: width .06s; }
+.error { background: #FDECEC; color: #7A1015; border: 1px solid #F3B5B8; }
+.bloque { display: grid; grid-template-columns: 54px 1fr; gap: 14px; }
+.num { width: 54px; height: 54px; border-radius: 50%; background: #E3EEDD; color: #1C2E1A; display: grid; place-items: center; font: 700 20px Rubik, system-ui; }
+.bloque.listo .num { background: #427139; color: #fff; }
+.bloque.grabando { outline: 3px solid #E30613; }
+.escena { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #427139; }
+.texto { font-size: 22px; line-height: 1.45; margin: 4px 0 12px; color: #1C2E1A; }
+.controles { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button { font: 600 15px Inter, system-ui, sans-serif; border-radius: 999px; padding: 9px 18px; border: 1px solid #C9CFBE; background: #fff; color: #1C2E1A; cursor: pointer; }
+button:disabled { opacity: .4; cursor: default; }
+.grabar { background: #E30613; border-color: #E30613; color: #fff; }
+.detener { background: #1C2E1A; border-color: #1C2E1A; color: #fff; }
+.tiempo { font-variant-numeric: tabular-nums; font-weight: 700; margin-left: 6px; }
+.tiempo.largo { color: #B8520A; }
+.meta { color: #5E6A59; font-size: 14px; }
+.pie { position: fixed; left: 0; right: 0; bottom: 0; background: #1C2E1A; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.pie button { background: #7DB46D; border-color: #7DB46D; color: #1C2E1A; font-size: 17px; padding: 11px 24px; }
+.cuenta { position: fixed; inset: 0; background: rgba(28,46,26,.85); color: #fff; display: grid; place-items: center; font: 700 160px Rubik, system-ui; z-index: 9; }
+.cuenta[hidden] { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Grabador de voz para el video</h1>
+  <p>Maderas Roca · Cómo usar la app</p>
+</header>
+<main>
+  <section class="caja instrucciones">
+    <strong>Cómo se usa</strong>
+    <ol>
+      <li>Elegí el micrófono y hablá: la barra verde tiene que moverse.</li>
+      <li>En cada bloque tocá <b>Grabar</b>, esperá la cuenta 3, 2, 1, leé el texto tranquilo y tocá <b>Detener</b>.</li>
+      <li>Escuchalo. Si no te gusta, tocá <b>Regrabar</b>. El tiempo es orientativo: si te pasás, el video se ajusta.</li>
+      <li>Cuando estén los 9, tocá <b>Descargar todo</b> y subí el ZIP al chat.</li>
+    </ol>
+  </section>
+  <section class="caja mic">
+    <label for="micro"><strong>Micrófono</strong></label>
+    <select id="micro"><option>Buscando…</option></select>
+    <div class="nivel" title="Nivel del micrófono"><span id="nivel"></span></div>
+  </section>
+  <section class="caja error" id="error" hidden></section>
+  <div id="bloques"></div>
+</main>
+<div class="pie"><span id="estado">0 de 9 grabados</span><button id="descargar" disabled>Descargar todo (ZIP)</button></div>
+<div class="cuenta" id="cuenta" hidden>3</div>
+
+<script>
+const GUION = [
+  ['01-intro', 'Portada', 5, 'Hola, les muestro cómo se usa la app de cortes y presupuestos de Maderas Roca.'],
+  ['02-instalar', 'Instalar', 3, 'Abren el link y tocan Instalar. Listo, queda como una app.'],
+  ['03-pedido', 'Pedido', 15, 'Primero cargan el pedido: cliente, lista de precios y las piezas en milímetros, con veta y tapacanto. Y si el cliente les manda la lista por WhatsApp, la pegan tal cual y la app la entiende.'],
+  ['04-plano', 'Plano', 14, 'En Plano ven el corte placa por placa, con la menor cantidad de placas. Respeta el disco, el refilado y la veta, y puede numerar los cortes para el taller.'],
+  ['05-precio', 'Precio', 10, 'En Precio tienen el presupuesto listo, con corte, tapacanto e IVA. Lo mandan por WhatsApp o en PDF.'],
+  ['06-cajon', 'Cajón', 21, 'Para cajones de embalaje ponen las medidas interiores y sale todo el despiece. Fíjense: el asesor avisa que si giran el cajón entra en tres placas en vez de cuatro. Lo pasan al pedido y también calcula listones y tirantes al menor costo.'],
+  ['07-taller', 'Taller', 12, 'En el taller, el operario sigue placa por placa y toca cada pieza cuando la corta. Los retazos quedan en stock.'],
+  ['08-ajustes', 'Ajustes', 8, 'Y en Ajustes cargan sus precios y pueden subir todo con un porcentaje.'],
+  ['09-cierre', 'Cierre', 5, 'Pruébenla una semana gratis. El link está acá abajo.'],
+];
+const grabaciones = {};
+let stream = null, grabador = null, actual = null, inicio = 0, reloj = null;
+const $ = (s) => document.querySelector(s);
+
+function mostrarError(texto) { const e = $('#error'); e.textContent = texto; e.hidden = false; }
+
+async function abrirMicro(deviceId) {
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: {
+      deviceId: deviceId ? { exact: deviceId } : undefined, echoCancellation: false, noiseSuppression: true, autoGainControl: false, sampleRate: 48000, channelCount: 1,
+    } });
+    $('#error').hidden = true;
+  } catch (e) {
+    mostrarError('No se pudo usar el micrófono. Tocá el ícono del candado o de la cámara en la barra de direcciones, permití el micrófono y recargá la página. Si estás en Firefox o Safari, probá con Chrome o Edge.');
+    return;
+  }
+  const dispositivos = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
+  const actualId = stream.getAudioTracks()[0].getSettings().deviceId;
+  $('#micro').innerHTML = dispositivos.map((d, i) => `<option value="${d.deviceId}"${d.deviceId === actualId ? ' selected' : ''}>${d.label || 'Micrófono ' + (i + 1)}</option>`).join('');
+  medirNivel();
+}
+
+let analizador = null;
+function medirNivel() {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  analizador = ctx.createAnalyser();
+  analizador.fftSize = 1024;
+  ctx.createMediaStreamSource(stream).connect(analizador);
+  const datos = new Float32Array(analizador.fftSize);
+  const pintar = () => {
+    analizador.getFloatTimeDomainData(datos);
+    let pico = 0; for (const v of datos) pico = Math.max(pico, Math.abs(v));
+    $('#nivel').style.width = Math.min(100, pico * 140) + '%';
+    requestAnimationFrame(pintar);
+  };
+  pintar();
+}
+
+function render() {
+  $('#bloques').innerHTML = GUION.map(([id, escena, seg, texto], i) => {
+    const g = grabaciones[id];
+    const grabando = actual === id;
+    return `<section class="caja bloque${g ? ' listo' : ''}${grabando ? ' grabando' : ''}" id="b-${id}">
+      <div class="num">${i + 1}</div>
+      <div>
+        <div class="escena">${escena} <span class="meta">· unos ${seg} segundos</span></div>
+        <p class="texto">${texto}</p>
+        <div class="controles">
+          ${grabando
+            ? `<button class="detener" data-detener>Detener</button><span class="tiempo" id="t-${id}">0,0 s</span>`
+            : `<button class="grabar" data-grabar="${id}" ${actual || !stream ? 'disabled' : ''}>${g ? 'Regrabar' : 'Grabar'}</button>
+               ${g ? `<button data-escuchar="${id}">Escuchar</button><span class="meta">${g.segundos.toFixed(1).replace('.', ',')} s</span>` : ''}`}
+        </div>
+      </div>
+    </section>`;
+  }).join('');
+  const n = Object.keys(grabaciones).length;
+  $('#estado').textContent = `${n} de ${GUION.length} grabados`;
+  $('#descargar').disabled = n === 0 || !!actual;
+}
+
+async function cuentaRegresiva() {
+  const c = $('#cuenta');
+  c.hidden = false;
+  for (const n of [3, 2, 1]) { c.textContent = n; await new Promise((r) => setTimeout(r, 700)); }
+  c.hidden = true;
+}
+
+async function grabar(id) {
+  await cuentaRegresiva();
+  const tipo = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : '';
+  grabador = new MediaRecorder(stream, tipo ? { mimeType: tipo, audioBitsPerSecond: 128000 } : undefined);
+  const partes = [];
+  grabador.ondataavailable = (e) => { if (e.data.size) partes.push(e.data); };
+  grabador.onstop = () => {
+    const blob = new Blob(partes, { type: grabador.mimeType || 'audio/webm' });
+    grabaciones[id] = { blob, segundos: (performance.now() - inicio) / 1000 };
+    actual = null; clearInterval(reloj); render();
+  };
+  actual = id; inicio = performance.now();
+  grabador.start(250);
+  render();
+  const objetivo = GUION.find((g) => g[0] === id)[2];
+  reloj = setInterval(() => {
+    const t = (performance.now() - inicio) / 1000, el = document.getElementById('t-' + id);
+    if (el) { el.textContent = `${t.toFixed(1).replace('.', ',')} s de ${objetivo}`; el.classList.toggle('largo', t > objetivo + 2); }
+  }, 100);
+}
+
+// ZIP sin compresión (método STORE), suficiente para audios ya comprimidos.
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(bytes) { let c = 0xFFFFFFFF; for (const b of bytes) c = CRC[(c ^ b) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+async function armarZip(archivos) {
+  const enc = new TextEncoder(), partes = [], central = [];
+  let offset = 0;
+  const h = new Date(), dosFecha = ((h.getFullYear() - 1980) << 9) | ((h.getMonth() + 1) << 5) | h.getDate(), dosHora = (h.getHours() << 11) | (h.getMinutes() << 5);
+  for (const { nombre, blob } of archivos) {
+    const datos = new Uint8Array(await blob.arrayBuffer()), nom = enc.encode(nombre), crc = crc32(datos);
+    const loc = new DataView(new ArrayBuffer(30));
+    loc.setUint32(0, 0x04034b50, true); loc.setUint16(4, 20, true); loc.setUint16(6, 0x0800, true); loc.setUint16(8, 0, true); loc.setUint16(10, dosHora, true); loc.setUint16(12, dosFecha, true);
+    loc.setUint32(14, crc, true); loc.setUint32(18, datos.length, true); loc.setUint32(22, datos.length, true); loc.setUint16(26, nom.length, true);
+    partes.push(loc, nom, datos);
+    const cen = new DataView(new ArrayBuffer(46));
+    cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, 20, true); cen.setUint16(6, 20, true); cen.setUint16(8, 0x0800, true); cen.setUint16(12, dosHora, true); cen.setUint16(14, dosFecha, true);
+    cen.setUint32(16, crc, true); cen.setUint32(20, datos.length, true); cen.setUint32(24, datos.length, true); cen.setUint16(28, nom.length, true); cen.setUint32(42, offset, true);
+    central.push(cen, nom);
+    offset += 30 + nom.length + datos.length;
+  }
+  const tamCentral = central.reduce((s, p) => s + p.byteLength, 0);
+  const fin = new DataView(new ArrayBuffer(22));
+  fin.setUint32(0, 0x06054b50, true); fin.setUint16(8, archivos.length, true); fin.setUint16(10, archivos.length, true);
+  fin.setUint32(12, tamCentral, true); fin.setUint32(16, offset, true);
+  return new Blob([...partes, ...central, fin], { type: 'application/zip' });
+}
+
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.grabar) grabar(b.dataset.grabar);
+  else if (b.hasAttribute('data-detener')) grabador && grabador.state !== 'inactive' && grabador.stop();
+  else if (b.dataset.escuchar) new Audio(URL.createObjectURL(grabaciones[b.dataset.escuchar].blob)).play();
+  else if (b.id === 'descargar') {
+    const archivos = GUION.filter(([id]) => grabaciones[id]).map(([id]) => ({ nombre: id + '.webm', blob: grabaciones[id].blob }));
+    const zip = await armarZip(archivos);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(zip); a.download = 'voz-video-maderas-roca.zip'; a.click();
+  }
+});
+$('#micro').addEventListener('change', (e) => abrirMicro(e.target.value));
+
+render();
+if (!navigator.mediaDevices || !window.MediaRecorder) mostrarError('Este navegador no permite grabar. Abrí este archivo con Chrome o Edge.');
+else abrirMicro().then(render);
+</script>
+</body>
+</html>
