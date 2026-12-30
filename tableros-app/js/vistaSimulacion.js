@@ -48,7 +48,8 @@ export function crearSimulacion(ctx) {
   let r = {}; // partes del esqueleto
   let vista2d = null;
   let sim = null;
-  let firma = null;
+  let firma = null; // todo el tablero: si cambia hay que volver a dibujar el plano
+  let firmaCircuito = null; // lo que cambia el circuito: si cambia, la simulación empieza de nuevo
   let t = null;
   let cat = null;
   let ev = null;
@@ -110,6 +111,7 @@ export function crearSimulacion(ctx) {
     r.svg.addEventListener('click', alTocarPlano);
     window.addEventListener('resize', () => { if (visible && raiz && raiz.isConnected) ajustarAncho(); });
     firma = null; // el plano hay que dibujarlo en este contenedor
+    firmaCircuito = null;
   }
 
   // ------------------------------------------------------------------
@@ -124,6 +126,23 @@ export function crearSimulacion(ctx) {
     armarPlano(e);
     armarNotas(e);
     armarPanel(e);
+  }
+
+  /** Cambió algo que no toca el circuito (un nombre, un aparato corrido, una marca de armado): plano nuevo, simulación igual. */
+  function redibujarPlano() {
+    ev = evaluar(t, cat);
+    const e = sim.estado();
+    partes.cables = [];
+    partes.aparatos = [];
+    partes.luces.forEach((l) => { l.plano = null; });
+    armarPlano(e);
+    armarNotas(e);
+  }
+
+  /** Lo que define el circuito: aparatos, cables (de dónde a dónde), programa del LOGO! y catálogo. */
+  function firmaDelCircuito(catTxt) {
+    const cables = (Array.isArray(t.cables) ? t.cables : []).map((c) => (c && c.de && c.a ? [c.de.item, c.de.borne, c.a.item, c.a.borne] : null));
+    return `${JSON.stringify([t.items, cables, t.logo])}\u0001${catTxt}`;
   }
 
   function armarPlano(e) {
@@ -199,7 +218,8 @@ export function crearSimulacion(ctx) {
       const rr = Math.max(3, Math.min(5.5, u.w / 12));
       const el = svgEl('circle', { cx, cy: u.y + u.h * 0.3, r: rr, class: `simt-foco ${c.tipo}` });
       capa.appendChild(el);
-      partes.luces.push({ plano: el, i });
+      const ya = partes.luces.find((x) => x.i === i);
+      if (ya) ya.plano = el; else partes.luces.push({ plano: el, i });
     });
 
     partes.seleccion = capa.appendChild(svgEl('rect', { class: 'simt-sel', rx: 3, visibility: 'hidden' }));
@@ -618,17 +638,25 @@ export function crearSimulacion(ctx) {
     t = S.tablero();
     cat = S.catalogo();
     if (!t) {
-      sim = null; firma = null; partes = null;
+      sim = null; firma = null; firmaCircuito = null; partes = null;
       frenarReloj();
       mostrarVacio('<div class="simt-tarjeta"><h3>No hay un tablero abierto</h3><p>Abrí o creá un tablero para poder simularlo.</p></div>');
       return;
     }
-    const nueva = `${JSON.stringify(t)}\u0001${JSON.stringify(cat)}`;
+    const catTxt = JSON.stringify(cat);
+    const nueva = `${JSON.stringify(t)}\u0001${catTxt}`;
     if (nueva !== firma) {
-      const habia = firma !== null && sim && sim.estado().tiempo > 0;
-      firma = nueva;
-      armarTodo();
-      if (habia) ctx.aviso('El tablero cambió: la simulación empezó de nuevo.', 'justo');
+      const circuito = firmaDelCircuito(catTxt);
+      if (sim && partes && firma !== null && circuito === firmaCircuito) {
+        firma = nueva;
+        redibujarPlano(); // la simulación sigue como estaba
+      } else {
+        const habia = firma !== null && sim && sim.estado().tiempo > 0;
+        firma = nueva;
+        firmaCircuito = circuito;
+        armarTodo();
+        if (habia) ctx.aviso('El circuito del tablero cambió: la simulación empezó de nuevo.', 'justo');
+      }
     }
     const e = sim.estado();
     if (!Object.keys(e.aparatos).length) {
