@@ -199,10 +199,15 @@ export function crearCableado(ctx) {
       r.items.forEach((e) => {
         if (!e || !e.it) return;
         const nombre = (e.it.etiqueta && String(e.it.etiqueta).trim()) || e.comp.nombre || 'Aparato';
-        bornesDe(e.comp, e.it).forEach((b) => {
+        const delAparato = bornesDe(e.comp, e.it);
+        delAparato.forEach((b) => {
           const p = posicionBorne(ev, cat, e.id, b.id);
           if (!p) return;
-          const o = { item: e.id, borne: b.id, x: p.x, y: p.y, lado: p.lado, tipo: b.tipo, aparato: nombre, nombreBorne: b.nombre || b.id, cables: enBorne.get(clave(e.id, b.id)) || 0, i: bornes.length };
+          // lugar que tiene el nombre del borne antes de pisarse con el del vecino del mismo lado
+          let hueco = e.ancho;
+          delAparato.forEach((v) => { if (v !== b && v.lado === b.lado) hueco = Math.min(hueco, Math.abs(v.x - b.x) * e.ancho); });
+          const o = {
+            tope: Math.max(0.9, Math.min(3.6, (hueco * 0.92) / Math.max(1.5, String(b.id).length * 0.6))), item: e.id, borne: b.id, x: p.x, y: p.y, lado: p.lado, tipo: b.tipo, aparato: nombre, nombreBorne: b.nombre || b.id, cables: enBorne.get(clave(e.id, b.id)) || 0, i: bornes.length };
           bornes.push(o);
           porClave.set(clave(e.id, b.id), o);
         });
@@ -293,7 +298,7 @@ export function crearCableado(ctx) {
     });
     partes.push('</g><g class="cbl-g-nombres">');
     m.bornes.forEach((b) => {
-      partes.push(`<text x="${b.x.toFixed(1)}" y="${(b.y + (b.lado === 'arriba' ? 1 : -1) * 6.2).toFixed(1)}">${esc(b.borne)}</text>`);
+      partes.push(`<text x="${b.x.toFixed(1)}" y="${(b.y + (b.lado === 'arriba' ? 1 : -1) * 6.2).toFixed(1)}" style="font-size:min(var(--cbl-letra, 3px), ${b.tope.toFixed(2)}px)">${esc(b.borne)}</text>`);
     });
     partes.push('</g>');
     st.el.capa.innerHTML = partes.join('');
@@ -464,13 +469,22 @@ export function crearCableado(ctx) {
     medirLienzo();
   }
 
-  /** En el celular, con la ficha abierta, el plano ocupa justo lo que queda a la vista por encima de ella. */
+  /**
+   * En el celular el plano ocupa lo que queda a la vista: por encima de la ficha si hay un cable elegido y, si no,
+   * hasta casi el borde de abajo (asoma el comienzo de la lista para que se note que sigue).
+   */
   function medirLienzo() {
     const { lienzo, ficha } = st.el;
     let alto = '';
-    if (!ficha.hidden && !ctx.ancha() && st.cont) {
-      const filtros = $('.cbl-filtros');
-      alto = `${Math.max(130, st.cont.clientHeight - ficha.offsetHeight - (filtros ? filtros.offsetHeight : 0))}px`;
+    if (!ctx.ancha() && st.cont && st.cont.clientHeight > 0) {
+      const visible = st.cont.clientHeight;
+      if (!ficha.hidden) {
+        const filtros = $('.cbl-filtros');
+        alto = `${Math.max(130, visible - ficha.offsetHeight - (filtros ? filtros.offsetHeight : 0))}px`;
+      } else {
+        const arriba = lienzo.getBoundingClientRect().top - st.cont.getBoundingClientRect().top + st.cont.scrollTop;
+        alto = `${Math.round(Math.max(240, visible - arriba - 46))}px`;
+      }
     }
     if (lienzo.style.height !== alto) lienzo.style.height = alto;
   }
@@ -495,7 +509,7 @@ export function crearCableado(ctx) {
       if (!c) return;
       c[campo] = valor;
       delete c.propuesto; // editado a mano: ya no es lo que propuso la app
-    });
+    }, { motivo: 'campo' }); // "campo": la app espera a que termine el toque en curso antes de redibujar
   }
 
   // -------------------------------------------------------------------------
@@ -521,7 +535,7 @@ export function crearCableado(ctx) {
     if (radio !== st.radio && st.el.circulos) {
       st.radio = radio;
       st.el.circulos.forEach((c) => c.setAttribute('r', radio));
-      st.el.gNombres.setAttribute('font-size', (Math.max(2.3, Math.min(3.6, 10 / st.escala))).toFixed(2));
+      st.el.gNombres.style.setProperty('--cbl-letra', `${(Math.max(2.3, Math.min(3.6, 10 / st.escala))).toFixed(2)}px`);
       marcar();
     }
     st.raiz.classList.toggle('cbl-nombres', st.escala >= 2.3);
@@ -573,6 +587,18 @@ export function crearCableado(ctx) {
     const p = aPantalla((x1 + x2) / 2, (y1 + y2) / 2);
     lienzo.scrollLeft = p.x - lw / 2;
     lienzo.scrollTop = p.y - lh / 2;
+  }
+
+  /** Sin tocar el zoom, deja a la vista un punto del plano (la ficha, al abrirse, achica el plano en el celular). */
+  function asegurarVisible(x, y) {
+    if (!st.vb) return;
+    const { lienzo } = st.el;
+    if (!ctx.ancha() && st.cont) st.cont.scrollTop = 0;
+    ajustar();
+    const p = aPantalla(x, y);
+    const margen = 36;
+    if (p.x < lienzo.scrollLeft + margen || p.x > lienzo.scrollLeft + lienzo.clientWidth - margen) lienzo.scrollLeft = p.x - lienzo.clientWidth / 2;
+    if (p.y < lienzo.scrollTop + margen || p.y > lienzo.scrollTop + lienzo.clientHeight - margen) lienzo.scrollTop = p.y - lienzo.clientHeight / 2;
   }
 
   function mostrarCable(id) {
@@ -693,6 +719,7 @@ export function crearCableado(ctx) {
     st.sel = creado.id;
     ctx.aviso(`Cable hecho: ${seccionTexto(creado.seccion)} mm², ${colorDe(creado.color).nombre.toLowerCase()}, ${tipoDe(creado.tipo).nombre.toLowerCase()}. Lo podés cambiar en la ficha.`, 'ok');
     refrescar();
+    asegurarVisible(b.x, b.y);
   }
 
   function seleccionar(id, desde) {
