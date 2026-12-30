@@ -26,6 +26,7 @@ const CARRIL_PASO = 1.6;
 const X_MIN = 40; // x guardada mínima de un bloque (a la derecha de las bajadas)
 const Y_MIN = 8;
 const GRILLA = 5;
+const LEJOS = 2000; // lo más lejos que puede estar un bloque, en mm
 
 const propia = (o, k) => o != null && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
 const r1 = (n) => Math.round(n * 10) / 10;
@@ -44,8 +45,9 @@ export function calcularPlano(p, extra = 0) {
     if (!def) return;
     const n = def.entradas.length;
     const h = altoBloque(n);
-    const x = Math.max(X_MIN, b.x) + DX;
-    const y = Math.max(Y_MIN, b.y);
+    // con tope: un archivo con un bloque a kilómetros dejaría un diagrama imposible de recorrer
+    const x = Math.min(LEJOS, Math.max(X_MIN, b.x)) + DX;
+    const y = Math.min(LEJOS, Math.max(Y_MIN, b.y));
     bloques.set(b.id, { b, def, x, y, h, i, pins: def.entradas.map((e, k) => y + yPin(n, k, h)), sx: x + BW, sy: y + h / 2 });
     maxX = Math.max(maxX, x + BW);
     maxY = Math.max(maxY, y + h + 5);
@@ -294,6 +296,7 @@ export function crearLogo(ctx) {
     let error = null;
     S.cambiar((t) => {
       let p;
+      if (t.logo == null) { error = new Error('Este tablero ya no tiene programa: no hay nada que cambiar.'); return; }
       try { p = sanearPrograma(t.logo); fn(p); } catch (e) { error = e; return; }
       t.logo = p;
     });
@@ -414,6 +417,8 @@ export function crearLogo(ctx) {
     if (t.id !== ui.tablero) {
       ui.tablero = t.id;
       ui.sel = null; ui.conectando = null; ui.escala = null; ui.modo = 'armar'; ui.crudo = null;
+      ui.claves.dibujo = null; // aunque el programa sea igual al del otro tablero, el tamaño se calcula de nuevo
+      if (ui.el.marco) { ui.el.marco.scrollLeft = 0; ui.el.marco.scrollTop = 0; }
       marcha(false);
       sim.firma = null; sim.motor = null; sim.est = null;
       ENTRADAS.forEach((id) => { sim.entradas[id] = false; });
@@ -437,7 +442,14 @@ export function crearLogo(ctx) {
       ui.claves.roto = ui.error;
       el.roto.innerHTML = `<div class="avisos"><div><b>El programa guardado en este tablero no se puede abrir.</b> ${esc(ui.error)} Podés empezar uno nuevo acá abajo: reemplaza al que está guardado.</div></div>`;
     }
-    if (!p) { marcha(false); ui.sel = null; ui.conectando = null; return; }
+    if (!p) {
+      // sin programa no queda nada de la prueba anterior: el que venga arranca en "Armar" y con todo apagado
+      marcha(false);
+      ui.sel = null; ui.conectando = null; ui.modo = 'armar';
+      sim.firma = null; sim.motor = null; sim.est = null;
+      ENTRADAS.forEach((id) => { sim.entradas[id] = false; });
+      return;
+    }
 
     // lo elegido tiene que seguir existiendo
     if (ui.sel && !existe(ui.sel)) ui.sel = null;
@@ -613,7 +625,8 @@ export function crearLogo(ctx) {
       const def = bloqueDe(b.tipo);
       titulo = `${b.id} · ${def.nombre}`;
       const valores = textoParametros(b);
-      detalle = `${b.nota ? `<b>${esc(b.nota)}.</b> ` : ''}${esc(def.descripcion)}${valores ? ` <b>${esc(valores)}.</b>` : ''}`;
+      // los valores van antes de la explicación: en el celular la ficha muestra dos renglones y lo que se corta es el final
+      detalle = `${b.nota ? `<b>${esc(b.nota)}.</b> ` : ''}${valores ? `<b>${esc(valores)}.</b> ` : ''}${esc(def.descripcion)}`;
       if (armar) botones = `<button type="button" class="primario" data-a="conectar">Conectar la salida…</button><button type="button" data-a="abrir-bloque">Valores y entradas</button><button type="button" class="peligro" data-a="borrar">Borrar</button>`;
     } else if (sel.tipo === 'term') {
       const id = sel.id;
@@ -815,7 +828,7 @@ export function crearLogo(ctx) {
     const sePuedeMover = bloque && ui.modo === 'armar' && !ui.conectando && !ctx.bloqueado() && (mouse || (ui.sel && ui.sel.tipo === 'bloque' && ui.sel.id === bloque));
     if (sePuedeMover) {
       const g = ui.plano.bloques.get(bloque);
-      ui.arrastre = { clase: 'bloque', id: bloque, puntero: e.pointerId, px: e.clientX, py: e.clientY, x0: Math.max(X_MIN, g.b.x), y0: Math.max(Y_MIN, g.b.y), x: null, y: null, movido: false };
+      ui.arrastre = { clase: 'bloque', id: bloque, puntero: e.pointerId, px: e.clientX, py: e.clientY, x0: Math.min(LEJOS, Math.max(X_MIN, g.b.x)), y0: Math.min(LEJOS, Math.max(Y_MIN, g.b.y)), x: null, y: null, movido: false };
     } else if (mouse && (!o || o.tipo === 'cable')) {
       ui.arrastre = { clase: 'vista', puntero: e.pointerId, px: e.clientX, py: e.clientY, sl: m.scrollLeft, st: m.scrollTop, movido: false };
     }
@@ -841,8 +854,8 @@ export function crearLogo(ctx) {
       m.classList.add('lg-moviendo');
     }
     const escala = ui.escala || 3.4;
-    const x = Math.min(2000, Math.max(X_MIN, Math.round((a.x0 + dx / escala) / GRILLA) * GRILLA));
-    const y = Math.min(2000, Math.max(Y_MIN, Math.round((a.y0 + dy / escala) / GRILLA) * GRILLA));
+    const x = Math.min(LEJOS, Math.max(X_MIN, Math.round((a.x0 + dx / escala) / GRILLA) * GRILLA));
+    const y = Math.min(LEJOS, Math.max(Y_MIN, Math.round((a.y0 + dy / escala) / GRILLA) * GRILLA));
     if (x === a.x && y === a.y) return;
     a.x = x; a.y = y;
     const g = ui.plano.bloques.get(a.id);
@@ -1159,11 +1172,11 @@ export function crearLogo(ctx) {
       ${l.aVerificar ? '<p class="lg-imp-sello">PROPUESTA A VERIFICAR</p>' : ''}
       ${l.avisos.map((a) => `<p class="lg-imp-aviso">${esc(a)}</p>`).join('')}
       <p>Equipo: <b>${esc(l.equipo)}</b> · ${l.cantidadDeBloques} de ${l.maximoDeBloques} bloques</p>
-      <h3>Diagrama</h3>${svgParaImprimir(esc, p)}
-      <h3>Entradas</h3><table class="bom"><thead><tr><th>Entrada</th><th>Nombre</th><th>Se usa en</th></tr></thead><tbody>
-        ${l.entradas.map((e) => `<tr><td><b>${e.id}</b></td><td>${o(e.nombre)}</td><td>${e.usada ? esc(e.usadaEn.join(', ')) : 'libre'}</td></tr>`).join('')}</tbody></table>
-      <h3>Salidas${l.marcas.length ? ' y marcas' : ''}</h3><table class="bom"><thead><tr><th>Salida</th><th>Nombre</th><th>Le llega</th><th>Se usa en</th></tr></thead><tbody>
-        ${[...l.salidas, ...l.marcas].map((s) => `<tr><td><b>${s.id}</b></td><td>${o(s.nombre)}</td><td>${esc(s.vieneDe)}</td><td>${s.usadaEn.length ? esc(s.usadaEn.join(', ')) : '—'}</td></tr>`).join('')}</tbody></table>
+      <div class="lg-imp-dos"><div><h3>Entradas</h3><table class="bom"><thead><tr><th>Entrada</th><th>Nombre</th><th>Se usa en</th></tr></thead><tbody>
+        ${l.entradas.map((e) => `<tr><td><b>${e.id}</b></td><td>${o(e.nombre)}</td><td>${e.usada ? esc(e.usadaEn.join(', ')) : 'libre'}</td></tr>`).join('')}</tbody></table></div>
+      <div><h3>Salidas${l.marcas.length ? ' y marcas' : ''}</h3><table class="bom"><thead><tr><th>Salida</th><th>Nombre</th><th>Le llega</th><th>Se usa en</th></tr></thead><tbody>
+        ${[...l.salidas, ...l.marcas].map((s) => `<tr><td><b>${s.id}</b></td><td>${o(s.nombre)}</td><td>${esc(s.vieneDe)}</td><td>${s.usadaEn.length ? esc(s.usadaEn.join(', ')) : '—'}</td></tr>`).join('')}</tbody></table></div></div>
+      <div class="lg-imp-diagrama"><h3>Diagrama</h3>${svgParaImprimir(esc, p)}</div>
       <h3>Bloques</h3><table class="bom"><thead><tr><th>N.º</th><th>Bloque</th><th>Entradas</th><th>Valores</th><th>En el equipo</th><th>Salida hacia</th></tr></thead><tbody>
         ${l.bloques.map((b) => `<tr><td><b>${b.id}</b></td><td>${esc(b.nombre)}${b.nota ? `<br><span class="nota">${esc(b.nota)}</span>` : ''}</td><td>${b.entradas.length ? b.entradas.map(esc).join('<br>') : '—'}</td><td>${o(b.parametros)}</td><td>${b.comoCargar.length ? b.comoCargar.map(esc).join('<br>') : '—'}</td><td>${b.salidaHacia.length ? esc(b.salidaHacia.join(', ')) : 'nada'}</td></tr>`).join('')}</tbody></table>
       <h3>Cómo cargarlo en LOGO!Soft Comfort</h3><ol class="lg-imp-pasos">${l.pasos.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>

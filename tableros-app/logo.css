@@ -39,7 +39,7 @@
 .lg-guia button { min-height: 40px; }
 
 /* ---------- diagrama ---------- */
-.lg-marco { overflow: auto; background: #e9edf2; border: 1px solid var(--linea); border-radius: 10px; height: 50dvh; min-height: 280px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-x pan-y; }
+.lg-marco { overflow: auto; background: #e9edf2; border: 1px solid var(--linea); border-radius: 10px; height: 50dvh; min-height: 280px; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-x pan-y; }
 .lg-marco:focus-visible { outline: 3px solid rgba(11, 107, 255, .35); }
 .lg-marco.lg-corriendo { cursor: grabbing; }
 .lg-svg { display: block; user-select: none; -webkit-user-select: none; background: #fbfcfd; background-image: radial-gradient(#d3dae2 1px, transparent 1.2px); background-size: 17px 17px; }
@@ -93,6 +93,7 @@
 /* ---------- ficha de lo elegido ---------- */
 .lg-ficha { position: sticky; bottom: 0; z-index: 4; background: var(--panel); border: 1px solid var(--linea); border-top: 4px solid var(--azul); border-radius: 12px; padding: 8px 10px 10px; box-shadow: 0 -4px 18px rgba(15, 25, 40, .14); }
 .lg-ficha-cab { display: flex; align-items: center; gap: 8px; }
+.lg-ficha-cab button { min-width: 42px; min-height: 42px; }
 .lg-ficha-cab b { flex: 1; min-width: 0; font-size: 15.5px; overflow-wrap: anywhere; }
 .lg-ficha p { margin: 2px 0 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .lg-ficha-bot { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
@@ -136,7 +137,8 @@
 .lg-lampara.on { background: #fff7d6; border-color: #e0a100; }
 .lg-lampara.on i { background: #ffc400; border-color: #b97f00; box-shadow: 0 0 8px 2px rgba(255, 196, 0, .75); }
 .lg-sim-pie { margin: 8px 0 0; font-size: 12.5px; }
-.lg-enlace { color: var(--azul); text-decoration: underline; padding: 4px 2px !important; min-height: 32px !important; }
+.lg-sim .avisos { max-height: 38dvh; overflow: auto; overflow-wrap: anywhere; }
+.lg-enlace { color: var(--azul); text-decoration: underline; padding: 4px 2px !important; min-height: 40px !important; }
 
 /* ---------- diálogos ---------- */
 .lg-tipo { align-items: center; }
@@ -166,7 +168,7 @@
   .lg-marco { height: calc(100dvh - 312px); min-height: 360px; }
   .lg-ficha { position: static; box-shadow: none; }
   .lg-llaves, .lg-luces { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .lg-llave span, .lg-lampara span { font-size: 12.5px; }
+  .lg-llave span, .lg-lampara span { font-size: 12.5px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
   .lg-revision h3 { margin-top: 0; }
 }
 @media (max-width: 699px) {
@@ -175,13 +177,19 @@
   .lg-sim h3 { display: none; }
   .lg-sim-ctl { margin-bottom: 7px; }
   .lg-sim-ctl button { padding: 8px 9px; font-size: 15px; }
-  .lg-b-marcha { min-width: 74px; }
-  .lg-vel button { min-width: 38px; padding-inline: 5px; }
+  .lg-b-marcha { min-width: 68px; }
+  .lg-vel button { min-width: 40px; padding-inline: 5px; }
   .lg-llaves { margin-bottom: 6px; }
   .lg-llave { min-height: 44px; }
+  /* el nombre va abajo, en dos renglones: cortado a "Conta…" no se sabe qué salida es */
+  .lg-llave, .lg-lampara { align-content: start; row-gap: 2px; padding: 5px 6px; }
+  .lg-llave i, .lg-lampara i { grid-row: auto; }
+  .lg-llave i { height: 22px; }
+  .lg-llave i::after { height: 9px; }
+  .lg-llave span, .lg-lampara span { grid-column: 1 / -1; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
   .lg-sim-pie { display: none; }
   [data-lg-modo="simular"] .lg-cinta span { display: none; }
-  [data-lg-modo="simular"] .lg-cinta { min-height: 0; padding: 5px 10px; }
+  [data-lg-modo="simular"] .lg-cinta { min-height: 40px; padding: 5px 10px; }
   .lg-ficha p { -webkit-line-clamp: 2; }
   .lg-ficha-bot button { padding: 8px; font-size: 14.5px; }
 }
@@ -200,4 +208,8 @@
 .lg-imp-pasos { padding-left: 9mm; margin: 0 0 3mm; }
 .lg-imp-pasos li { margin-bottom: 1.4mm; break-inside: avoid; }
 .lg-imp .nota { color: #333; font-size: 9.5pt; }
-#impresion .lg-svg-impreso { max-height: 112mm; margin-bottom: 3mm; }
+/* el diagrama va en hoja propia y grande: es lo que se copia a mano en LOGO!Soft Comfort */
+.lg-imp-dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 7mm; align-items: start; }
+.lg-imp-diagrama { break-before: page; break-inside: avoid; }
+.lg-imp-diagrama h3 { margin-top: 0 !important; }
+#impresion .lg-svg-impreso { max-height: 150mm; margin-bottom: 3mm; }
