@@ -16,7 +16,7 @@
 .simt-vel button { min-height: 44px; min-width: 44px; padding: 6px 6px; font-variant-numeric: tabular-nums; }
 .simt-reloj { margin-left: auto; text-align: right; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .simt-reloj-t { display: block; font-size: 20px; font-weight: 700; }
-.simt-reloj-e { display: block; font-size: 11.5px; color: var(--suave); }
+.simt-reloj-e { display: block; font-size: 11.5px; color: var(--suave); white-space: nowrap; }
 .simt-pausada .simt-reloj-t { color: var(--suave); }
 .simt-sin .simt-barra { display: none; }
 

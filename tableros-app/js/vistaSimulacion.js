@@ -426,7 +426,7 @@ export function crearSimulacion(ctx) {
     const e = sim.estado();
     // barra
     ponerTexto(r.relojT, reloj(e.tiempo));
-    ponerTexto(r.relojE, st.corriendo ? (st.velocidad === 1 ? 'tiempo real' : `${st.velocidad} veces más rápido`) : 'en pausa');
+    ponerTexto(r.relojE, st.corriendo ? (st.velocidad === 1 ? 'tiempo real' : `rápido ×${st.velocidad}`) : 'en pausa');
     ponerTexto(r.jugar, st.corriendo ? '⏸ Pausa' : '▶ Simular');
     ponerClase(raiz, 'simt-pausada', !st.corriendo);
     r.vel.forEach((b) => ponerAttr(b, 'aria-pressed', String(Number(b.dataset.v) === st.velocidad)));
