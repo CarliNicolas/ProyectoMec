@@ -255,6 +255,56 @@ function pintarDerecha(t) {
   if (v === 'foto') pintarFoto(t);
   if (v === 'lista') pintarLista(t);
   if (v === 'armar') $('#varmar').innerHTML = hojas.pintarArmar(t, ui.ev);
+  // pantallas completas: cableado, programa del LOGO y simulación
+  document.body.classList.toggle('vista-modulo', !!MODULOS[v]);
+  Object.keys(MODULOS).forEach((id) => {
+    const activo = v === id;
+    $(`#v${id}`).hidden = !activo;
+    const m = modulos[id];
+    if (!activo && m && m.visible) {
+      m.visible = false;
+      try { if (m.inst && m.inst.ocultar) m.inst.ocultar(); } catch (e) { console.warn(e); }
+    }
+  });
+  if (MODULOS[v]) pintarModulo(v);
+}
+
+// Cableado, LOGO y Simular son módulos aparte que se cargan recién cuando se abren.
+// Cada uno exporta una fábrica que recibe "ctx" y devuelve { pintar(contenedor), ocultar() }.
+const MODULOS = {
+  cableado: { archivo: './vistaCableado.js', fabrica: 'crearCableado', nombre: 'Cableado' },
+  logo: { archivo: './logo/editor.js', fabrica: 'crearLogo', nombre: 'LOGO' },
+  simular: { archivo: './vistaSimulacion.js', fabrica: 'crearSimulacion', nombre: 'Simular' },
+};
+const modulos = {};
+async function pintarModulo(id) {
+  const def = MODULOS[id];
+  const cont = $(`#v${id}`);
+  let m = modulos[id];
+  if (!m) {
+    m = { inst: null, cargando: true, error: null, visible: false };
+    modulos[id] = m;
+    cont.innerHTML = '<p class="nota" style="padding:14px">Abriendo…</p>';
+    try {
+      const mod = await import(def.archivo);
+      m.inst = mod[def.fabrica](ctxModulos());
+    } catch (e) {
+      console.warn(`No se pudo cargar ${def.nombre}`, e);
+      m.error = e;
+    }
+    m.cargando = false;
+    if (vistaDerecha() !== id) return; // mientras cargaba se pasó a otra pestaña
+  }
+  if (m.cargando) return;
+  if (m.error) {
+    cont.innerHTML = `<p style="padding:14px"><b>${esc(def.nombre)} no se pudo abrir en este dispositivo.</b> <span class="nota">Probá recargar la página.</span></p>`;
+    return;
+  }
+  m.visible = true;
+  try { m.inst.pintar(cont); } catch (e) {
+    console.error(e);
+    cont.innerHTML = `<p style="padding:14px"><b>Hubo un error al mostrar ${esc(def.nombre)}.</b> <span class="nota">${esc(e && e.message)}</span></p>`;
+  }
 }
 
 async function pintar3D(t) {
@@ -906,6 +956,16 @@ function dlgMenu() {
       }
     });
   });
+}
+
+/** Lo que reciben los módulos de pantalla completa para hablar con el resto de la app. */
+function ctxModulos() {
+  return {
+    abrir, cerrar, aviso, render, esc, num, plural, $, $$, descargar, nombreArchivo, miniatura, ancha,
+    bloqueado: () => ui.bloqueado, puedeEditar,
+    imprimir: (html, clase) => hojas.imprimir(html, clase), encabezado: (t, titulo) => hojas.encabezado(t, titulo),
+    irAVista: (v) => cambiarVista(v),
+  };
 }
 
 const hojas = crearHojas({ abrir, cerrar, aviso, render, esc, num, plural, seleccionar: (id) => { if (!ancha()) cambiarVista('2d'); seleccionar(id); }, $, $$, descargar, nombreArchivo, miniatura, dlgComponente, bloqueado: () => ui.bloqueado });

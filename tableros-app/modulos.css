@@ -1,0 +1,8 @@
+/* Pantallas completas: Cableado, LOGO y Simular. Cada módulo agrega aquí o en su propio archivo sus estilos. */
+.vista.modulo { overflow: auto; background: var(--fondo); }
+@media (min-width: 1000px) {
+  /* en pantalla ancha estas vistas usan todo el ancho: se oculta el plano de la izquierda */
+  body.vista-modulo #principal { grid-template-columns: minmax(0, 1fr); }
+  body.vista-modulo #col2d { display: none !important; }
+  body.vista-modulo #colDer { border-left: 0; }
+}
