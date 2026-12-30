@@ -226,7 +226,7 @@ function svgBloque(esc, g, clases) {
   s += `<line class="lg-pin" x1="${BW}" x2="${BW + 3}" y1="${h / 2}" y2="${h / 2}"/>`;
   if (def.salidaNegada) s += `<circle class="lg-neg" cx="${BW + 1.4}" cy="${h / 2}" r="1.3"/>`;
   s += `<circle class="lg-toque" data-tipo="salida" data-id="${b.id}" cx="${BW + 1.6}" cy="${h / 2}" r="2.6"/>`;
-  if (b.nota) s += `<text class="lg-nota" x="0" y="${r1(h + 3.3)}">${esc(corta(b.nota, 36))}</text>`;
+  if (b.nota) s += `<text class="lg-nota" x="0" y="${r1(h + 3.3)}">${esc(corta(b.nota, 34))}</text>`;
   return `${s}</g>`;
 }
 
@@ -236,7 +236,7 @@ function svgTerminal(esc, p, t, clase, clases) {
   s += `<rect class="lg-caja" width="${TW}" height="${TALTO}" rx="2.2"/>`;
   s += `<circle class="lg-luz" cx="${TW - 3.6}" cy="3.4" r="1.9"/>`;
   s += `<text class="lg-tid" x="2" y="4.5">${t.id}</text>`;
-  s += `<text class="lg-tnom" x="2" y="8.4">${esc(corta(nombre || (clase === 'lg-ent' ? 'sin nombre' : clase === 'lg-mar' ? 'marca' : 'sin nombre'), 24))}</text>`;
+  s += `<text class="lg-tnom" x="2" y="8.4">${esc(corta(nombre || (clase === 'lg-mar' ? 'marca' : 'sin nombre'), 23))}</text>`;
   if (clase !== 'lg-ent') {
     const r = leerRef(propia(p.salidas, t.id) ? p.salidas[t.id] : null);
     if (!r) s += `<line class="lg-pin" x1="-3" x2="0" y1="${TALTO / 2}" y2="${TALTO / 2}"/>`;
@@ -308,7 +308,9 @@ export function crearLogo(ctx) {
     ui.sel = null;
     ui.conectando = null;
     ui.escala = null;
+    ui.claves.dibujo = null;
     refrescar();
+    if (ui.el.marco) { ui.el.marco.scrollLeft = 0; ui.el.marco.scrollTop = 0; }
     if (texto) ctx.aviso(texto, 'ok');
     return true;
   }
@@ -377,6 +379,8 @@ export function crearLogo(ctx) {
     el.marco.addEventListener('pointermove', alMover);
     el.marco.addEventListener('pointerup', alSoltar);
     el.marco.addEventListener('pointercancel', alCancelar);
+    // mientras se mueve un bloque con el dedo, la pantalla no se desplaza
+    el.marco.addEventListener('touchmove', (e) => { if (ui.arrastre && ui.arrastre.clase === 'bloque' && e.cancelable) e.preventDefault(); }, { passive: false });
     el.marco.addEventListener('wheel', (e) => {
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
@@ -694,6 +698,7 @@ export function crearLogo(ctx) {
     ui.conectando = null;
     cancelarArrastre();
     if (modo === 'simular') {
+      ui.sel = null;
       refrescar();
       if (sim.motor) marcha(true);
     } else {
@@ -835,8 +840,9 @@ export function crearLogo(ctx) {
       try { m.setPointerCapture(e.pointerId); } catch (err) { /* sin captura igual funciona mientras el puntero no salga del marco */ }
       m.classList.add('lg-moviendo');
     }
-    const x = Math.max(X_MIN, Math.round((a.x0 + dx / ui.escala) / GRILLA) * GRILLA);
-    const y = Math.max(Y_MIN, Math.round((a.y0 + dy / ui.escala) / GRILLA) * GRILLA);
+    const escala = ui.escala || 3.4;
+    const x = Math.min(2000, Math.max(X_MIN, Math.round((a.x0 + dx / escala) / GRILLA) * GRILLA));
+    const y = Math.min(2000, Math.max(Y_MIN, Math.round((a.y0 + dy / escala) / GRILLA) * GRILLA));
     if (x === a.x && y === a.y) return;
     a.x = x; a.y = y;
     const g = ui.plano.bloques.get(a.id);

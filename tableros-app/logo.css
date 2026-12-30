@@ -51,14 +51,14 @@
 .lg-svg .lg-cable.resalte .lg-linea { stroke: var(--azul); stroke-width: 1; }
 .lg-svg .lg-caja { fill: #fff; stroke: #2c3a48; stroke-width: .5; }
 .lg-svg .lg-bloque, .lg-svg .lg-term { cursor: pointer; }
-.lg-svg .lg-num { font-size: 2.7px; fill: var(--suave); font-weight: 600; }
+.lg-svg .lg-num { font-size: 2.8px; fill: var(--suave); font-weight: 600; }
 .lg-svg .lg-simb { font-size: 5px; font-weight: 700; }
-.lg-svg .lg-par { font-size: 2.5px; fill: #0a4fbf; font-weight: 600; }
-.lg-svg .lg-vivo { font-size: 2.5px; fill: #8a3b00; font-weight: 700; display: none; }
+.lg-svg .lg-par { font-size: 2.7px; fill: #0a4fbf; font-weight: 600; }
+.lg-svg .lg-vivo { font-size: 2.7px; fill: #8a3b00; font-weight: 700; display: none; }
 .lg-svg .con-vivo .lg-vivo { display: inline; }
 .lg-svg .con-vivo .lg-par { display: none; }
 .lg-svg .lg-pinn { font-size: 2.3px; fill: var(--suave); }
-.lg-svg .lg-nota { font-size: 2.4px; fill: var(--suave); }
+.lg-svg .lg-nota { font-size: 2.6px; fill: var(--suave); }
 .lg-svg .lg-pin { stroke: #55616e; stroke-width: .55; }
 .lg-svg .lg-pin.falta { stroke: var(--pasado); stroke-width: .8; stroke-dasharray: 1 .7; }
 .lg-svg .lg-neg { fill: #fff; stroke: #2c3a48; stroke-width: .5; pointer-events: none; }
@@ -67,7 +67,7 @@
 .lg-svg .lg-rot line { stroke: #55616e; stroke-width: .55; }
 .lg-svg .lg-rot text { font-size: 2.5px; font-weight: 650; }
 .lg-svg .lg-tid { font-size: 3.6px; font-weight: 750; }
-.lg-svg .lg-tnom { font-size: 2.5px; fill: var(--suave); }
+.lg-svg .lg-tnom { font-size: 2.7px; fill: var(--suave); }
 .lg-svg .lg-ent .lg-caja { fill: #eef6ff; stroke: #3b6fb5; }
 .lg-svg .lg-sal .lg-caja { fill: #fff3e6; stroke: #b5701f; }
 .lg-svg .lg-mar .lg-caja { fill: #f3f0fb; stroke: #6b55b0; stroke-dasharray: 1.6 1; }
@@ -163,7 +163,7 @@
   .lg-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 372px; column-gap: 14px; align-items: start; }
   .lg-lado { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .lg-lienzo { order: 0; position: sticky; top: 0; }
-  .lg-marco { height: calc(100dvh - 250px); min-height: 380px; }
+  .lg-marco { height: calc(100dvh - 312px); min-height: 360px; }
   .lg-ficha { position: static; box-shadow: none; }
   .lg-llaves, .lg-luces { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lg-llave span, .lg-lampara span { font-size: 12.5px; }
@@ -197,6 +197,7 @@
 .lg-imp h3 { color: #000; break-after: avoid; }
 .lg-imp-sello { display: inline-block; border: 0.6mm solid #000; padding: 1.5mm 4mm; font-weight: 800; letter-spacing: .06em; font-size: 13pt; margin: 0 0 3mm; }
 .lg-imp-aviso { border: 0.3mm solid #000; border-left-width: 1.4mm; padding: 2mm 3mm; margin: 0 0 2.5mm; font-size: 10.5pt; break-inside: avoid; }
-.lg-imp-pasos { padding-left: 6mm; margin: 0 0 3mm; }
+.lg-imp-pasos { padding-left: 9mm; margin: 0 0 3mm; }
 .lg-imp-pasos li { margin-bottom: 1.4mm; break-inside: avoid; }
 .lg-imp .nota { color: #333; font-size: 9.5pt; }
+#impresion .lg-svg-impreso { max-height: 112mm; margin-bottom: 3mm; }
