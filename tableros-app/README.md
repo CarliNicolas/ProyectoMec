@@ -92,3 +92,13 @@ Prueban la lógica de medidas, de acomodado y de las funciones de taller (`js/la
 - Si quien manda un tablero corrigió las medidas de un componente, al abrirlo ese componente se agrega aparte en el catálogo con el nombre terminado en “(recibido)”, sin tocar el propio.
 - Los carteles salen a tamaño real solo si se imprime al 100 %: la hoja trae una línea de 100 mm para controlarlo.
 - La app ayuda a distribuir; no reemplaza la verificación eléctrica del tablero.
+
+## Cableado, LOGO y Simular
+
+Tres pestañas nuevas, cada una se carga recién al abrirla:
+
+- **Cableado** (`js/vistaCableado.js`, lógica en `js/cableado.js` y `js/bornes.js`): cables entre bornes sobre el plano, lista con largos y metros a comprar, revisión, numeración, impresión y planilla. El botón **Diagrama** (`js/diagrama.js`) arma el unifilar de potencia, el mando de cada LOGO y la bornera a partir de los cables.
+- **LOGO** (`js/logo/`): programa en bloques, con simulación paso a paso y listado imprimible. Desde una página web no se puede grabar el equipo: el listado sirve para copiar el programa en LOGO!Soft Comfort.
+- **Simular** (`js/simulador.js`, `js/vistaSimulacion.js`): sigue la tensión por los cables y corre el programa en cada LOGO para ver qué arranca.
+
+El cableado que propone la app y el programa de ejemplo son **propuestas a verificar** por el taller: salen de las fotos y de criterios habituales, no del esquema real. La simulación es simplificada y no reemplaza la prueba eléctrica del tablero.
