@@ -125,6 +125,7 @@ export function crearCableado(ctx) {
           <div class="cbl-vacio" hidden></div>
           <div class="cbl-resumen"></div>
           <div class="cbl-lista"></div>
+          <p class="nota cbl-nada" hidden>No se ve ningún cable porque están apagados los botones Potencia, Mando, Neutro y Tierra de arriba del plano. Tocá alguno para volver a verlos.</p>
         </section>
       </div>
       <div class="cbl-diagrama" hidden></div>
@@ -133,7 +134,7 @@ export function crearCableado(ctx) {
     st.el = {
       cables: $('.cbl-cables'), diagrama: $('.cbl-diagrama'), propuesta: $('.cbl-propuesta'), acciones: $('.cbl-acciones'),
       estado: $('.cbl-estado'), lienzo: $('.cbl-lienzo'), pila: $('.cbl-pila'), base: $('.cbl-base'), capa: $('.cbl-capa'),
-      vacio: $('.cbl-vacio'), resumen: $('.cbl-resumen'), lista: $('.cbl-lista'), ficha: $('.cbl-ficha'),
+      vacio: $('.cbl-vacio'), resumen: $('.cbl-resumen'), lista: $('.cbl-lista'), ficha: $('.cbl-ficha'), nada: $('.cbl-nada'),
     };
     st.vista = crearVista2D(st.el.base, { alSeleccionar: () => {}, alSoltar: () => {}, estaBloqueado: () => true });
     st.firma = null;
@@ -265,16 +266,34 @@ export function crearCableado(ctx) {
     bProponer.hidden = !esEnfriador && !hay && st.m.ubicados === 0;
     ['revisar', 'numerar', 'imprimir', 'planilla', 'borrar-todos'].forEach((a) => { $(`[data-acc="${a}"]`, st.el.acciones).disabled = !hay; });
     ORDEN_FILTROS.forEach((id) => {
-      const b = $(`[data-filtro="${id}"]`);
-      b.setAttribute('aria-pressed', String(st.filtros[id]));
-      b.lastElementChild.textContent = st.m.cuenta[id] ? String(st.m.cuenta[id]) : '';
-      st.raiz.classList.toggle(`cbl-sin-${id}`, !st.filtros[id]);
+      $(`[data-filtro="${id}"]`).lastElementChild.textContent = st.m.cuenta[id] ? String(st.m.cuenta[id]) : '';
     });
+    filtroDeLoElegido();
+    aplicarFiltros();
     st.raiz.classList.toggle('cbl-bloqueado', !!ctx.bloqueado());
+    st.raiz.classList.toggle('cbl-sin-bornes', !st.m.bornes.length);
     ajustar();
     marcar();
     pintarEstado();
     pintarFicha();
+  }
+
+  /** Pone los botones de filtro como están y avisa si por ellos no queda ningún cable a la vista. */
+  function aplicarFiltros() {
+    ORDEN_FILTROS.forEach((id) => {
+      $(`[data-filtro="${id}"]`).setAttribute('aria-pressed', String(st.filtros[id]));
+      st.raiz.classList.toggle(`cbl-sin-${id}`, !st.filtros[id]);
+    });
+    const lista = st.m ? st.m.lista : [];
+    st.el.nada.hidden = !lista.length || lista.some((f) => st.filtros[f.cable.tipo] !== false);
+  }
+
+  /** El cable elegido se ve siempre: si su tipo estaba apagado (cable recién hecho, o le cambiaron el tipo), se prende. */
+  function filtroDeLoElegido() {
+    const f = st.sel && st.m ? st.m.porId.get(st.sel) : null;
+    if (!f || st.filtros[f.cable.tipo] !== false) return false;
+    st.filtros[f.cable.tipo] = true;
+    return true;
   }
 
   /** Bornes y cables sobre el plano. Se rehace solo cuando cambia el tablero. */
@@ -456,11 +475,19 @@ export function crearCableado(ctx) {
       if (s.dataset.html !== html) { s.dataset.html = html; s.innerHTML = html; }
       s.value = String(valor);
     };
-    const secciones = SECCIONES.includes(Number(c.seccion)) ? SECCIONES : [...SECCIONES, Number(c.seccion)].sort((a, b) => a - b);
-    poner('#cblSeccion', secciones.map((s) => [String(s), `${seccionTexto(s)} mm²`]), Number(c.seccion));
-    const colores = COLORES.some((x) => x.id === c.color) ? COLORES : [...COLORES, colorDe(c.color)];
-    poner('#cblColor', colores.map((x) => [x.id, x.uso ? `${x.nombre} · ${x.uso}` : x.nombre]), c.color);
-    poner('#cblTipo', TIPOS_DE_CABLE.map((x) => [x.id, x.nombre]), c.tipo);
+    // un valor que no está en las listas (tablero recibido, dato viejo) se muestra igual, sin romper el campo
+    const texto = (v) => (v == null ? '' : String(v));
+    const sec = Number(c.seccion) > 0 ? Number(c.seccion) : null;
+    const secciones = SECCIONES.map((s) => [String(s), `${seccionTexto(s)} mm²`]);
+    if (sec == null) secciones.unshift(['', 'Sin sección']);
+    else if (!SECCIONES.includes(sec)) { secciones.push([String(sec), `${seccionTexto(sec)} mm²`]); secciones.sort((a, b) => Number(a[0]) - Number(b[0])); }
+    poner('#cblSeccion', secciones, sec == null ? '' : sec);
+    const colores = COLORES.map((x) => [x.id, x.uso ? `${x.nombre} · ${x.uso}` : x.nombre]);
+    if (!COLORES.some((x) => x.id === c.color)) colores.unshift([texto(c.color), c.color ? texto(c.color) : 'Sin color']);
+    poner('#cblColor', colores, texto(c.color));
+    const tipos = TIPOS_DE_CABLE.map((x) => [x.id, x.nombre]);
+    if (!TIPOS_DE_CABLE.some((x) => x.id === c.tipo)) tipos.unshift([texto(c.tipo), c.tipo ? texto(c.tipo) : 'Sin tipo']);
+    poner('#cblTipo', tipos, texto(c.tipo));
     const marca = q('#cblMarca');
     if (marca !== activo && marca.value !== (c.etiqueta || '')) marca.value = c.etiqueta || '';
     const bloq = !!ctx.bloqueado();
@@ -483,7 +510,8 @@ export function crearCableado(ctx) {
         alto = `${Math.max(130, visible - ficha.offsetHeight - (filtros ? filtros.offsetHeight : 0))}px`;
       } else {
         const arriba = lienzo.getBoundingClientRect().top - st.cont.getBoundingClientRect().top + st.cont.scrollTop;
-        alto = `${Math.round(Math.max(240, visible - arriba - 46))}px`;
+        // sin aparatos no hay nada que tocar en el plano: se achica para que se lea cómo seguir
+        alto = st.m && !st.m.bornes.length ? '170px' : `${Math.round(Math.max(240, visible - arriba - 46))}px`;
       }
     }
     if (lienzo.style.height !== alto) lienzo.style.height = alto;
@@ -738,6 +766,7 @@ export function crearCableado(ctx) {
   /** Vuelve a pintar lo que depende de lo elegido (no rehace el plano ni la lista). */
   function refrescar() {
     if (!st.raiz || !st.m || st.modo !== 'cables') return;
+    if (filtroDeLoElegido()) aplicarFiltros();
     marcar();
     pintarEstado();
     pintarFicha();
@@ -753,10 +782,10 @@ export function crearCableado(ctx) {
     if (filtro) {
       const id = filtro.dataset.filtro;
       st.filtros[id] = !st.filtros[id];
-      filtro.setAttribute('aria-pressed', String(st.filtros[id]));
-      st.raiz.classList.toggle(`cbl-sin-${id}`, !st.filtros[id]);
-      const f = st.sel && st.m.porId.get(st.sel);
-      if (f && st.filtros[f.cable.tipo] === false) { st.sel = null; refrescar(); }
+      const f = st.sel && st.m ? st.m.porId.get(st.sel) : null;
+      if (f && st.filtros[f.cable.tipo] === false) st.sel = null;
+      aplicarFiltros();
+      refrescar();
       return;
     }
     const fila = e.target.closest('.cbl-fila');
@@ -814,7 +843,9 @@ export function crearCableado(ctx) {
     '<button value="cancelar">Cancelar</button><button type="button" class="primario" id="cblHacer">Cablear</button>',
     (d) => {
       d.querySelector('#cblHacer').addEventListener('click', () => {
-        const elegida = d.querySelector('#cblAsig').value;
+        const campo = d.querySelector('#cblAsig');
+        if (!campo) return; // el diálogo ya cambió (segundo toque sobre el mismo botón)
+        const elegida = campo.value;
         st.asignacion = Object.prototype.hasOwnProperty.call(ASIGNACIONES_LOGO, elegida) ? elegida : 'propuesta';
         let r = null;
         st.sel = null; st.origen = null;
@@ -878,7 +909,6 @@ export function crearCableado(ctx) {
     if (!x || !st.m) return;
     if (x.cable && st.m.porId.has(x.cable)) {
       const f = st.m.porId.get(x.cable);
-      if (st.filtros[f.cable.tipo] === false) { st.filtros[f.cable.tipo] = true; pintar(st.cont); }
       seleccionar(x.cable, 'lista');
       return;
     }
