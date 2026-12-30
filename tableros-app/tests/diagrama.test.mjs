@@ -159,6 +159,32 @@ test('sin bornes de acometida: empieza en la térmica general y lo avisa', () =>
   assert.ok(nodos(a.raiz).some((n) => n.tipo === 'bornes' && n.nombre === 'UNIDAD 2'));
 });
 
+test('acometida sin unir (se borró la térmica general o falta su cable): igual muestra lo que hay', () => {
+  // falta el cable de la acometida a la general
+  const t = enfriador(2);
+  const acometida = ['R', 'S', 'T', 'N'].map((r) => idDe(t, r, 'borne-acometida'));
+  t.cables = t.cables.filter((c) => !acometida.includes(c.de.item) && !acometida.includes(c.a.item));
+  const a = arbolDePotencia(t, cat);
+  assert.ok(a.faltantes.some((f) => /no están unidos con ningún aparato/.test(f) && /térmica GENERAL/.test(f)), a.faltantes.join('\n'));
+  assert.equal(a.raiz.nombre, 'Entrada');
+  assert.ok(nodos(a.raiz).some((n) => n.tipo === 'bornes' && n.nombre === 'UNIDAD 2'), 'las ramas se siguen viendo');
+  assert.equal(svgUnifilar(a).length, 1);
+  assert.ok(mandoDeLogos(t, cat).logos.length === 2);
+  // se borró la térmica general con sus cables: empieza en el diferencial
+  const t2 = enfriador(2);
+  const general = idDe(t2, 'GENERAL');
+  delete t2.items[general];
+  t2.cables = t2.cables.filter((c) => c.de.item !== general && c.a.item !== general);
+  const a2 = arbolDePotencia(t2, cat);
+  assert.ok(a2.faltantes.some((f) => /no están unidos con ningún aparato/.test(f)), a2.faltantes.join('\n'));
+  assert.ok(nodos(a2.raiz).some((n) => n.tipo === 'bornes' && n.nombre === 'UNIDAD 1'));
+  assert.ok(!a2.faltantes.some((f) => /No se pudo seguir desde la acometida hasta: contactor/.test(f)), a2.faltantes.join('\n'));
+  // con solo los bornes de acometida cableados entre sí y ningún aparato: no se rompe
+  const t3 = enfriador(2);
+  t3.cables = [{ id: 'x', de: { item: acometida[0], borne: '1' }, a: { item: acometida[1], borne: '1' } }];
+  assert.doesNotThrow(() => { arbolDePotencia(t3, cat); mandoDeLogos(t3, cat); tablaDeBornera(t3, cat); });
+});
+
 test('un tablero armado a mano, sin rótulos conocidos, también se sigue', () => {
   const t = tableroBase('a mano');
   agregarRiel(t);

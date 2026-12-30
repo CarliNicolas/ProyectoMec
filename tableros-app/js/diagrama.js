@@ -208,10 +208,8 @@ function seguirPotencia(L) {
     marcas.set(red, { conductor, productor, dist });
     cola.push(red);
   };
-  if (!sinAcometida) {
-    fuentes.forEach((f) => marcar(L.red(f.ap.id, f.ap.bornes[0].id), f.conductor, null, 0));
-  } else {
-    // sin bornes de acometida: se empieza por arriba de la térmica general, del diferencial o de la térmica más grande
+  // sin acometida que sirva: se empieza por arriba de la térmica general, del diferencial o de la térmica más grande
+  const empezarEnAparato = () => {
     const candidatos = [...L.aps.values()].filter((ap) => (ap.modelo.clase === 'interruptor' || ap.modelo.clase === 'diferencial') && ap.modelo.polos.length
       && ap.modelo.polos.some((p) => L.cablesDe(ap.id, p[0]).length || L.cablesDe(ap.id, p[1]).length));
     const puntos = (ap) => (rotuloDe(ap) === 'GENERAL' ? 1000 : 0) + (ap.modelo.clase === 'diferencial' ? 100 : 0) + ap.modelo.polos.length;
@@ -226,7 +224,9 @@ function seguirPotencia(L) {
         marcar(L.red(inicio.id, p[0]), conductor, null, 0);
       });
     }
-  }
+  };
+  if (!sinAcometida) fuentes.forEach((f) => marcar(L.red(f.ap.id, f.ap.bornes[0].id), f.conductor, null, 0));
+  else empezarEnAparato();
 
   // por dónde se puede cruzar cada aparato
   const cruces = new Map(); // red -> [{ ap, de, a, par }]
@@ -241,20 +241,33 @@ function seguirPotencia(L) {
     });
   });
   const usados = new Map();
-  for (let i = 0; i < cola.length; i += 1) {
-    const red = cola[i];
-    const marca = marcas.get(red);
-    (cruces.get(red) || []).forEach((x) => {
-      if (x.par.usado) return;
-      const destino = L.red(x.ap.id, x.a);
-      if (destino === red) return;
-      x.par.usado = true;
-      if (!usados.has(x.ap.id)) usados.set(x.ap.id, []);
-      usados.get(x.ap.id).push({ entra: x.de, sale: x.a, red, destino });
-      marcar(destino, marca.conductor, x.ap.id, marca.dist + 1);
-    });
+  const correr = () => {
+    for (let i = 0; i < cola.length; i += 1) {
+      const red = cola[i];
+      const marca = marcas.get(red);
+      (cruces.get(red) || []).forEach((x) => {
+        if (x.par.usado) return;
+        const destino = L.red(x.ap.id, x.a);
+        if (destino === red) return;
+        x.par.usado = true;
+        if (!usados.has(x.ap.id)) usados.set(x.ap.id, []);
+        usados.get(x.ap.id).push({ entra: x.de, sale: x.a, red, destino });
+        marcar(destino, marca.conductor, x.ap.id, marca.dist + 1);
+      });
+    }
+  };
+  correr();
+  // hay bornes de acometida pero desde ellos no se llega a ningún aparato (falta el cable a la térmica general):
+  // en vez de dejar el diagrama vacío, se muestra lo que hay empezando por el primer aparato cableado
+  let suelta = false;
+  if (!sinAcometida && usados.size === 0) {
+    const antes = new Map(marcas);
+    marcas.clear();
+    cola.length = 0;
+    empezarEnAparato();
+    if (inicio) { suelta = true; correr(); } else { antes.forEach((v, k) => marcas.set(k, v)); }
   }
-  return { marcas, usados, fuentes, sinAcometida, inicio };
+  return { marcas, usados, fuentes, sinAcometida, inicio, suelta };
 }
 
 function seccionesDe(L, puntos) {
@@ -307,11 +320,13 @@ export function arbolDePotencia(t, cat) {
     return { hay: false, raiz: raizNodo, ramas: [], tierra: null, faltantes: L.rotos ? [`Hay ${L.rotos} ${L.rotos === 1 ? 'cable que no se puede leer' : 'cables que no se pueden leer'} (apuntan a un aparato o a un borne que ya no existe).`] : [] };
   }
   const P = seguirPotencia(L);
-  if (P.sinAcometida) {
+  if (P.sinAcometida || P.suelta) {
     if (P.inicio) {
-      faltantes.push(`No se encontraron los bornes de acometida (R, S, T, N): el diagrama empieza en ${nombreLargo(P.inicio)}.`);
+      faltantes.push(P.suelta
+        ? `Los bornes de acometida (${P.fuentes.map((f) => f.conductor).join(', ')}) no están unidos con ningún aparato: el diagrama empieza en ${nombreLargo(P.inicio)} y nombra los conductores L1, L2, L3, N.`
+        : `No se encontraron los bornes de acometida (R, S, T, N): el diagrama empieza en ${nombreLargo(P.inicio)}.`);
       raizNodo.nombre = 'Entrada';
-      raizNodo.que = 'sin bornes de acometida';
+      raizNodo.que = P.suelta ? 'falta unir con la acometida' : 'sin bornes de acometida';
       raizNodo.conductores = unicos([...P.marcas.values()].filter((m) => m.dist === 0).map((m) => m.conductor)).sort(ordenConductor);
     } else {
       faltantes.push('No se encontraron los bornes de acometida (R, S, T, N) ni una térmica cableada por donde empezar.');
@@ -1012,7 +1027,7 @@ export function ramasEnTexto(arbol) {
   return arbol.ramas.filter((r) => r.length > 1).map((camino) => {
     const punta = camino[camino.length - 1];
     const pasos = camino.slice(1, punta.tipo === 'bornes' || punta.tipo === 'consumo' ? -1 : undefined)
-      .map((n) => (n.tipo === 'distribucion' ? n.nombre : `${n.que} ${n.nombre}${n.calibre ? ` (${String(n.calibre).replace('.', ',')} A)` : ''}`));
+      .map((n) => (n.tipo === 'distribucion' ? n.nombre : `${String(n.nombre).toLowerCase().includes(String(n.que).toLowerCase()) ? '' : `${n.que} `}${n.nombre}${n.calibre ? ` (${String(n.calibre).replace('.', ',')} A)` : ''}`));
     let destino = '';
     if (punta.tipo === 'bornes') destino = `${punta.nombre}, ${punta.bornes.length === 1 ? 'borne' : 'bornes'} ${punta.bornes.join(', ')}${punta.detalle ? ` (${punta.detalle})` : ''}`;
     else if (punta.tipo === 'consumo') destino = `alimenta ${punta.lista.join(', ')}`;
@@ -1044,7 +1059,12 @@ export function crearDiagramas(ctx) {
     let cables = '';
     try { cables = JSON.stringify(t.cables || []); } catch (e) { cables = String(Math.random()); }
     let cat = '';
-    try { cat = String(Object.keys(S.catalogo()).length); } catch (e) { cat = ''; }
+    try {
+      // el catálogo se rearma cuando se edita un componente: si es otro objeto, hay que volver a calcular
+      const c = S.catalogo();
+      if (c !== st.cat) { st.cat = c; st.catVez = (st.catVez || 0) + 1; }
+      cat = `${Object.keys(c).length}.${st.catVez}`;
+    } catch (e) { cat = ''; }
     return `${t.id}#${t.nombre}#${t.cableadoPropuesto ? 1 : 0}#${cat}#${items}#${cables}`;
   };
 
@@ -1073,7 +1093,15 @@ export function crearDiagramas(ctx) {
   function htmlRamas(arbol) {
     const ramas = ramasEnTexto(arbol);
     if (!ramas.length) return '';
-    return `<table class="bom dg-tabla dg-ramas"><thead><tr><th>Rama</th><th>Llega a</th><th class="num">Cable</th></tr></thead><tbody>${ramas.map((r) => `<tr${r.cortada ? ' class="dg-corte"' : ''}><td>${r.pasos.map((p) => esc(p)).join(' <span class="dg-flecha">→</span> ') || '—'}</td><td>${esc(r.destino)}</td><td class="num">${esc([r.conductores, r.seccion].filter(Boolean).join(' · ')) || '—'}</td></tr>`).join('')}</tbody></table>`;
+    // lo que comparten todas las ramas (general, diferencial, distribución) se dice una sola vez
+    let comun = 0;
+    if (ramas.length > 2) {
+      const primera = ramas[0].pasos;
+      while (comun < primera.length && ramas.every((r) => r.pasos.length > comun && r.pasos[comun] === primera[comun])) comun += 1;
+    }
+    const flecha = ' <span class="dg-flecha">→</span> ';
+    const tronco = comun ? `<p class="nota dg-tronco"><b>Todas las ramas vienen de:</b> ${ramas[0].pasos.slice(0, comun).map((p) => esc(p)).join(flecha)}. En la tabla, cada rama sigue desde ahí.</p>` : '';
+    return `${tronco}<table class="bom dg-tabla dg-ramas"><thead><tr><th>Rama</th><th>Llega a</th><th class="num">Cable</th></tr></thead><tbody>${ramas.map((r) => `<tr${r.cortada ? ' class="dg-corte"' : ''}><td>${r.pasos.slice(comun).map((p) => esc(p)).join(flecha) || (comun ? 'directo' : '—')}</td><td>${esc(r.destino)}</td><td class="num">${esc([r.conductores, r.seccion].filter(Boolean).join(' · ')) || '—'}</td></tr>`).join('')}</tbody></table>`;
   }
   function htmlTierra(arbol) {
     const g = arbol.tierra;
@@ -1095,7 +1123,7 @@ export function crearDiagramas(ctx) {
         <button type="button" class="chico" data-dg-zoom="menos" aria-label="Achicar">−</button>
         <button type="button" class="chico" data-dg-zoom="mas" aria-label="Agrandar">+</button>
         <button type="button" class="chico" data-dg-zoom="entero" aria-pressed="${st.entero}">Ver entero</button>
-        <span class="nota">Deslizá el dibujo para recorrerlo.</span>
+        <span class="nota">Deslizá el dibujo.</span>
       </div>
       <div class="dg-marco" tabindex="0">${dibujos[0].svg}</div>
       ${htmlTierra(d)}
@@ -1129,7 +1157,7 @@ export function crearDiagramas(ctx) {
     const comunes = unicos(l.salidas.filter((s) => s.usada && s.comun).map((s) => s.comun));
     return `<section class="dg-logo">
       <h4>${esc(l.nombre)}</h4>
-      <p class="nota">Alimentación: ${alim(a.fase, 'fase')} · ${alim(a.neutro, 'neutro')}.</p>
+      <p class="nota">Alimentación: ${`${alim(a.fase, 'fase')} · ${alim(a.neutro, 'neutro')}`.replace(/\.+$/, '')}.</p>
       <div class="dg-ancho"><table class="bom dg-tabla"><thead><tr><th>Entrada</th><th>Cable</th><th>Qué hay conectado</th></tr></thead><tbody>${l.entradas.map((e) => fila(e, e.usada)).join('')}</tbody></table></div>
       <div class="dg-ancho"><table class="bom dg-tabla"><thead><tr><th>Salida</th><th>Cable</th><th>Qué maneja</th></tr></thead><tbody>${l.salidas.map((s) => fila(s, s.usada)).join('')}</tbody></table></div>
       ${comunes.length ? `<p class="nota">Común de las salidas (borne 1 de cada Q): ${esc(comunes.join(' y '))}.</p>` : ''}
@@ -1169,7 +1197,7 @@ export function crearDiagramas(ctx) {
     cont.innerHTML = `<div class="dg">
       <div class="dg-cab">
         <div class="dg-selector" role="tablist" aria-label="Diagrama">${VISTAS.map((v) => `<button type="button" role="tab" data-dg-vista="${v.id}">${esc(v.nombre)}</button>`).join('')}</div>
-        <button type="button" class="chico dg-imprimir" data-dg-imprimir>Imprimir diagramas</button>
+        <button type="button" class="chico dg-imprimir" data-dg-imprimir aria-label="Imprimir diagramas"><span class="dg-largo">Imprimir diagramas</span><span class="dg-corto">Imprimir</span></button>
       </div>
       <div class="dg-estado"></div>
       <div class="dg-cuerpo"></div>
@@ -1192,7 +1220,14 @@ export function crearDiagramas(ctx) {
           st.entero = false;
           st.zoom = Math.max(0.3, Math.min(2.5, st.zoom * (z.dataset.dgZoom === 'mas' ? 1.25 : 0.8)));
         }
+        // el punto que se estaba mirando sigue en el medio del marco
+        const fx = marco && marco.scrollWidth ? (marco.scrollLeft + marco.clientWidth / 2) / marco.scrollWidth : 0;
+        const fy = marco && marco.scrollHeight ? (marco.scrollTop + marco.clientHeight / 2) / marco.scrollHeight : 0;
         aplicarZoom();
+        if (marco) {
+          marco.scrollLeft = Math.max(0, fx * marco.scrollWidth - marco.clientWidth / 2);
+          marco.scrollTop = Math.max(0, fy * marco.scrollHeight - marco.clientHeight / 2);
+        }
         return;
       }
       if (e.target.closest('[data-dg-imprimir]')) { imprimir(); return; }
@@ -1227,10 +1262,48 @@ export function crearDiagramas(ctx) {
     if (!d.potencia.hay) { ctx.aviso('Todavía no hay cables: primero hay que cablear el tablero.', 'justo'); return; }
     const propuesta = htmlPropuesta(t);
     const pagina = (titulo, cuerpo) => `<div class="pagina dg dg-impreso">${ctx.encabezado(t, `Diagramas · ${titulo}`)}${propuesta}${cuerpo}</div>`;
-    const html = pagina('Unifilar de potencia', htmlPotencia(d.potencia, true))
-      + pagina('Unifilar de potencia, rama por rama', htmlRamas(d.potencia) || '<p>No hay ramas para listar.</p>')
-      + pagina('Mando: entradas y salidas de cada LOGO!', htmlMando(d.mando))
-      + pagina('Bornera', htmlBornera(d.bornera, true));
+    const parte = (i, n) => (n > 1 ? ` (hoja ${i + 1} de ${n})` : '');
+    // Cada hoja lleva su encabezado y su leyenda de propuesta: lo que no entra en una se reparte en varias.
+    /** Reparte bloques que van de a dos por renglón en hojas, según el alto estimado (mm) de cada uno. */
+    const enHojas = (bloques, alto, tope) => {
+      const hojas = [];
+      let actual = [];
+      let usado = 0;
+      for (let i = 0; i < bloques.length; i += 2) {
+        const par = bloques.slice(i, i + 2);
+        const h = Math.max(...par.map(alto));
+        if (actual.length && usado + h > tope) { hojas.push(actual); actual = []; usado = 0; }
+        actual = actual.concat(par);
+        usado += h;
+      }
+      if (actual.length) hojas.push(actual);
+      return hojas;
+    };
+    const paginas = [];
+    // unifilar: un dibujo por hoja
+    const dibujos = svgUnifilar(d.potencia, 11);
+    if (!dibujos.length) paginas.push(pagina('Unifilar de potencia', htmlPotencia(d.potencia, true)));
+    dibujos.forEach((x, i) => {
+      const ultimo = i === dibujos.length - 1;
+      paginas.push(pagina(`Unifilar de potencia${parte(i, dibujos.length)}`, `<div class="dg-dibujo">${x.svg}</div>${ultimo ? htmlTierra(d.potencia) : ''}${htmlLeyenda()}${ultimo ? htmlFaltantes(d.potencia.faltantes) : ''}`));
+    });
+    paginas.push(pagina('Unifilar de potencia, rama por rama', htmlRamas(d.potencia) || '<p>No hay ramas para listar.</p>'));
+    // mando: dos PLC por hoja
+    const hojasMando = enHojas(d.mando.logos, () => 1, 1);
+    if (!hojasMando.length) paginas.push(pagina('Mando: entradas y salidas de cada LOGO!', htmlMando(d.mando)));
+    hojasMando.forEach((logos, i) => {
+      const ultimo = i === hojasMando.length - 1;
+      paginas.push(pagina(`Mando: entradas y salidas de cada LOGO!${parte(i, hojasMando.length)}`, htmlMando({ ...d.mando, logos, faltantes: ultimo ? d.mando.faltantes : [] })));
+    });
+    // bornera: las tiras que entren en cada hoja
+    const altoGrupo = (g) => 14 + 6.5 * g.filas.reduce((n, f) => n + Math.max(1, f.cables.length), 0);
+    const hojasBornera = enHojas(d.bornera.grupos, altoGrupo, propuesta ? 144 : 157);
+    if (!hojasBornera.length) paginas.push(pagina('Bornera', htmlBornera(d.bornera, true)));
+    hojasBornera.forEach((grupos, i) => {
+      const ultimo = i === hojasBornera.length - 1;
+      paginas.push(pagina(`Bornera${parte(i, hojasBornera.length)}`, htmlBornera({ ...d.bornera, grupos, faltantes: ultimo ? d.bornera.faltantes : [] }, true)));
+    });
+    const html = paginas.join('');
     ctx.imprimir(html, 'apaisada');
   }
 
