@@ -25,7 +25,7 @@ p .dg-mal { display: inline; }
 .dg-barra-zoom { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
 .dg-barra-zoom button { min-width: 44px; min-height: 40px; font-weight: 650; }
 .dg-barra-zoom button[aria-pressed="true"] { border-color: var(--azul); color: var(--azul); background: #f3f8ff; }
-.dg-marco { overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-x pan-y; max-height: min(70dvh, 760px); border: 1px solid var(--linea); border-radius: var(--radio); background: #fff; }
+.dg-marco { overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; overscroll-behavior-y: auto; touch-action: pan-x pan-y; max-height: min(70dvh, 760px); border: 1px solid var(--linea); border-radius: var(--radio); background: #fff; }
 .dg-marco:focus-visible { outline: 2px solid var(--azul); outline-offset: 1px; }
 .dg-svg { display: block; color: #17202a; max-width: none; }
 .dg-svg line, .dg-svg path, .dg-svg circle, .dg-svg rect, .dg-svg ellipse { stroke: currentColor; stroke-width: 1.6; fill: none; stroke-linecap: round; stroke-linejoin: round; }
