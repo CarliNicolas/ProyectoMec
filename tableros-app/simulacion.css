@@ -148,6 +148,13 @@ button.simt-chip.suelta { min-height: 40px; min-width: 40px; border-style: dashe
   .simt-col-panel { overflow: auto; min-height: 0; padding: 12px; }
   .simt-panel { grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
 }
+/* celular acostado: hay muy poco alto. Queda fijo solo el cartel; el mando se va con el desplazamiento */
+@media (max-height: 520px) and (max-width: 999px) {
+  .simt-cabeza { display: contents; }
+  .simt-cartel { position: sticky; top: 0; z-index: 3; padding-block: 3px; }
+  .simt-barra { background: var(--fondo); border-bottom: 1px solid var(--linea); }
+  .simt-lienzo { max-height: none; }
+}
 @media print {
   .simt-cabeza { position: static; }
   .simt-barra, .simt-herr, .simt-accion { display: none; }

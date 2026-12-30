@@ -240,7 +240,7 @@ export function crearSimulacion(ctx) {
       titulos.push('programa de ejemplo');
       textos.push(`<p><b>Programa de ejemplo del LOGO!.</b> ${porque} ${esc(AVISO_A_VERIFICAR)}</p>`);
     }
-    if (hayLogo) textos.push(`<p><b>El programa no se graba en el LOGO! desde acá.</b> ${esc(AVISO_GRABAR)} Se simula acá y se copia a mano en LOGO!Soft Comfort.</p>`);
+    if (hayLogo) textos.push(`<p><b>El programa no se graba en el LOGO! desde acá.</b> ${esc(AVISO_GRABAR)}</p>`);
     if (!textos.length) { r.notas.innerHTML = ''; return; }
     const titulo = titulos.length ? `${titulos.join(' y ')}` : '';
     r.notas.innerHTML = `<details class="simt-nota${titulos.length ? '' : ' simt-gris'}">
